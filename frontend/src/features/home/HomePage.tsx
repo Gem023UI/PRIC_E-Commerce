@@ -120,6 +120,11 @@ const statStyle = {
   lineHeight: 1.1,
 } as const;
 
+// Christmas decor on the PRIC wordmark (files in /public).
+// Positions are % of the wordmark box. Tune these to fit the artwork.
+const PRIC_HAT = { src: "/christmas/xmashat.svg", width: "20%", left: "-7%", top: "-5%", rotate: "-8deg" };
+const PRIC_GIFTS = { src: "/christmas/xmasbox.svg", width: "20%", right: "-7%", bottom: "-1%" };
+
 /* ------------------------------------------------------------------ */
 
 export default async function HomePage() {
@@ -163,18 +168,51 @@ export default async function HomePage() {
 
           <div className="pointer-events-none relative z-10 flex h-full flex-col items-center justify-center px-4 text-center">
             <Reveal>
-              <MetallicGoldText
-                as="h1"
-                className={cn(anton.className, "select-none")}
-                fold={{ stagger: 0.08 }}
-                style={{
-                  fontSize: "24cqw",
-                  lineHeight: 1.1,
-                  letterSpacing: "0.01em",
-                }}
-              >
-                PRIC
-              </MetallicGoldText>
+              <div className="relative inline-block">
+                <MetallicGoldText
+                  as="h1"
+                  className={cn(anton.className, "select-none")}
+                  fold={{ stagger: 0.08 }}
+                  style={{
+                    fontSize: "24cqw",
+                    lineHeight: 1.1,
+                    letterSpacing: "0.01em",
+                  }}
+                >
+                  PRIC
+                </MetallicGoldText>
+
+                {/* Santa hat on the P */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={PRIC_HAT.src}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="pointer-events-none absolute select-none"
+                  style={{
+                    width: PRIC_HAT.width,
+                    left: PRIC_HAT.left,
+                    top: PRIC_HAT.top,
+                    transform: `rotate(${PRIC_HAT.rotate})`,
+                  }}
+                />
+
+                {/* Gift boxes at the C */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={PRIC_GIFTS.src}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="pointer-events-none absolute select-none"
+                  style={{
+                    width: PRIC_GIFTS.width,
+                    right: PRIC_GIFTS.right,
+                    bottom: PRIC_GIFTS.bottom,
+                  }}
+                />
+              </div>
             </Reveal>
             <Reveal delay={150}>
               <h2
