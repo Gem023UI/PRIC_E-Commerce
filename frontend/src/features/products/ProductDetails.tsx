@@ -42,6 +42,7 @@ export function ProductDetail({
 
   const [added, setAdded] = React.useState(false);
   const soldOut = product.stock <= 0;
+  const fair = product.fairPrice ?? null;
 
   /** Circle + checkmark that draw themselves. Remounts each time it is rendered. */
   function AddedCheck() {
@@ -251,9 +252,63 @@ export function ProductDetail({
           </Reveal>
 
           <Reveal delay={450}>
-            <p className="mt-6 text-xl font-bold md:text-2xl">
-              PHP {product.price.toFixed(2)}
-            </p>
+            <div className="mt-6 flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1 md:justify-start">
+              <p className="text-xl font-bold md:text-2xl">
+                PHP {product.price.toFixed(2)}
+              </p>
+              {fair && (
+                <p className="text-sm text-white/70">
+                  DTI average for similar products:{" "}
+                  <span className="font-semibold text-white/90">PHP {fair.average.toFixed(2)}</span>
+                </p>
+              )}
+            </div>
+
+            {fair && (
+              <div className="mt-3">
+                {fair.percentCheaper !== null && (
+                  <span className="inline-block rounded-full border border-emerald-300/40 bg-emerald-400/15 px-3 py-1 text-sm font-semibold text-emerald-200">
+                    {fair.percentCheaper}% more affordable than the DTI average
+                  </span>
+                )}
+                <details className="mt-2 text-left text-sm text-white/75">
+                  <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-[#f4d587]">
+                    Based on {fair.count} DTI-regulated product{fair.count === 1 ? "" : "s"}
+                  </summary>
+                  <ul className="mt-2 space-y-2">
+                    {fair.references.map((r, i) => (
+                      <li key={i} className="rounded-lg bg-white/5 px-3 py-2">
+                        <p className="font-medium text-white">
+                          {r.name}
+                          {(r.brand || r.size) && (
+                            <span className="font-normal text-white/60">
+                              {" "}
+                              · {[r.brand, r.size].filter(Boolean).join(" · ")}
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-xs text-white/65">
+                          SRP PHP {r.srp.toFixed(2)} ·{" "}
+                          {r.sourceUrl ? (
+                            <a
+                              href={r.sourceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline decoration-[#d9a346]/60 underline-offset-2 hover:text-white"
+                            >
+                              {r.sourceName}
+                            </a>
+                          ) : (
+                            r.sourceName
+                          )}
+                          {r.asOf && ` · as of ${new Date(r.asOf).toLocaleDateString("en-PH", { month: "short", year: "numeric" })}`}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </div>
+            )}
             {soldOut ? (
               <p className="mt-2 text-sm font-semibold text-red-300">Sold out</p>
             ) : product.lowStock ? (

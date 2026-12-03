@@ -2,6 +2,7 @@ import { Order, type OrderRecord } from "../database/models/order.model";
 import { Product, type ProductRecord } from "../database/models/product.model";
 import { StockMovement } from "../database/models/stockMovement.model";
 import type { OrderDoc } from "./orderWorkFlow.service";
+import { buildFairPrice } from "./fairPrice.service";
 
 export type StockStatus = "ok" | "low" | "out";
 
@@ -22,6 +23,7 @@ export async function listPublicProducts() {
     price: p.price,
     stock: p.stock,
     lowStock: stockStatus(p.stock, p.lowStockThreshold) === "low",
+    fairPrice: buildFairPrice(p.price, p.dtiReferences),
   }));
 }
 

@@ -1,3 +1,23 @@
+export interface DtiReference {
+  name: string;
+  brand: string;
+  size: string;
+  /** DTI suggested retail price in PHP. */
+  srp: number;
+  sourceName: string;
+  sourceUrl: string;
+  /** ISO date the SRP was published or checked. */
+  asOf: string | null;
+}
+
+export interface FairPrice {
+  average: number;
+  count: number;
+  /** Null when the PRIC price isn't below the average. */
+  percentCheaper: number | null;
+  references: DtiReference[];
+}
+
 export interface ProductItem {
   id: number;
   name: string;
@@ -8,6 +28,7 @@ export interface ProductItem {
   stock: number;
   /** True when stock is at or below the product's low-stock level. */
   lowStock: boolean;
+  fairPrice?: FairPrice | null;
 }
 
 export const BRAND_LOGO =

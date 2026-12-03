@@ -126,7 +126,8 @@ router.get("/engagement/stats", engagementStats);
 router.get("/inquiries", inquiriesList);
 router.patch("/inquiries/:id/status", validate(inquiryStatusSchema), inquiryStatus);
 
-router.get("/applications", applicationsList);+router.get("/applications/:id", applicationDetail);
+router.get("/applications", applicationsList);
+router.get("/applications/:id", applicationDetail);
 router.patch("/applications/:id/status", validate(applicationStatusSchema), applicationStatus);
 
 router.get("/seminars", seminarsList);

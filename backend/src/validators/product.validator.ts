@@ -18,6 +18,36 @@ const image = z
       ),
   );
 
+const dtiReference = z.object({
+  name: z
+    .string({ error: "Item name is required." })
+    .max(240, "Item name is too long.")
+    .transform(clean)
+    .pipe(z.string().min(2, "Item name is too short.").max(120, "Item name is too long.")),
+  brand: z.string().max(160).transform(clean).pipe(z.string().max(80, "Brand is too long.")).optional(),
+  size: z.string().max(80).transform(clean).pipe(z.string().max(40, "Size is too long.")).optional(),
+  srp: z
+    .number({ error: "Enter the SRP." })
+    .min(0.01, "SRP must be more than 0.")
+    .max(1_000_000, "SRP is too high."),
+  sourceName: z
+    .string({ error: "Source is required." })
+    .max(240, "Source name is too long.")
+    .transform(clean)
+    .pipe(z.string().min(2, "Source is required.").max(120, "Source name is too long.")),
+  sourceUrl: z
+    .string()
+    .max(500, "Source link is too long.")
+    .transform((s) => s.trim())
+    .pipe(z.string().regex(/^(https:\/\/[^\s"'<>]+)?$/, "Use an https:// source link."))
+    .optional(),
+  asOf: z
+    .string()
+    .refine((s) => s === "" || !Number.isNaN(Date.parse(s)), "Enter a valid date.")
+    .transform((s) => (s ? new Date(s) : null))
+    .optional(),
+});
+
 export const createProductSchema = z.object({
   name: z
     .string({ error: "Name is required." })
@@ -46,6 +76,7 @@ export const createProductSchema = z.object({
     .min(0, "Can't be negative.")
     .max(100_000, "Too high."),
   published: z.boolean({ error: "Choose whether the product is visible." }),
+  dtiReferences: z.array(dtiReference).max(10, "Add up to 10 comparable items.").optional(),
 });
 export type CreateProductBody = z.output<typeof createProductSchema>;
 

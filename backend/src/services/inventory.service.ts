@@ -5,6 +5,7 @@ import { buildBuckets, describeRange, type DateRange } from "../utils/dateRange"
 import { HttpError } from "../utils/httpError";
 import { stockStatus } from "./products.service";
 import { bucketExpr, metric, round2 } from "./stats.service";
+import { serializeReferences } from "./fairPrice.service";
 
 const DAY = 86_400_000;
 
@@ -17,6 +18,7 @@ const adminShape = (p: ProductRecord, sold30: number) => ({
   stock: p.stock,
   lowStockThreshold: p.lowStockThreshold,
   published: p.published,
+  dtiReferences: serializeReferences(p.dtiReferences),
   status: stockStatus(p.stock, p.lowStockThreshold),
   sold30,
   // Days of stock left at the last 30 days' pace (null when nothing has sold).

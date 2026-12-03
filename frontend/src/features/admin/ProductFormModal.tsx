@@ -21,6 +21,11 @@ type Errors = Partial<Record<Field, string>>;
 
 const clean = (s: string) => s.replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
 
+type RefRow = { name: string; brand: string; size: string; srp: string; sourceName: string; sourceUrl: string; asOf: string };
+const EMPTY_REF: RefRow = { name: "", brand: "", size: "", srp: "", sourceName: "", sourceUrl: "", asOf: "" };
+const MAX_REFS = 10;
+const HTTPS_RE = /^https:\/\/[^\s"'<>]+$/;
+
 type UploadSig = { cloudName: string; apiKey: string; timestamp: number; folder: string; signature: string };
 
 export function ProductFormModal({
@@ -51,6 +56,30 @@ export function ProductFormModal({
   const [formError, setFormError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
+
+    const [refs, setRefs] = React.useState<RefRow[]>(() =>
+    (product?.dtiReferences ?? []).map((r) => ({
+      name: r.name,
+      brand: r.brand,
+      size: r.size,
+      srp: String(r.srp),
+      sourceName: r.sourceName,
+      sourceUrl: r.sourceUrl,
+      asOf: r.asOf ? r.asOf.slice(0, 10) : "",
+    })),
+  );
+  const [refsError, setRefsError] = React.useState("");
+
+  const setRef = (i: number, key: keyof RefRow, value: string) => {
+    setRefs((rows) => rows.map((r, idx) => (idx === i ? { ...r, [key]: value } : r)));
+    setRefsError("");
+  };
+
+  const previewAvg = React.useMemo(() => {
+    const prices = refs.map((r) => Number(r.srp.replace(/,/g, ""))).filter((n) => Number.isFinite(n) && n > 0);
+    return prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : null;
+  }, [refs]);
+  const previewPrice = Number(values.price.replace(/,/g, ""));
 
   React.useEffect(() => {
     nameRef.current?.focus();
@@ -133,8 +162,26 @@ export function ProductFormModal({
     if (!Number.isInteger(threshold) || threshold < 0 || threshold > 100_000) {
       found.lowStockThreshold = "Use a whole number, 0 or more.";
     }
+    let refsErr = "";
+    const dtiReferences: {
+      name: string; brand: string; size: string; srp: number; sourceName: string; sourceUrl: string; asOf: string;
+    }[] = [];
+    for (const [i, r] of refs.entries()) {
+      const n = i + 1;
+      const rName = clean(r.name);
+      const rSrp = Number(r.srp.replace(/,/g, ""));
+      const rSource = clean(r.sourceName);
+      const rUrl = r.sourceUrl.trim();
+      if (rName.length < 2) refsErr = `Comparable item ${n}: enter the product name.`;
+      else if (!r.srp.trim() || !Number.isFinite(rSrp) || rSrp <= 0 || rSrp > 1_000_000) refsErr = `Comparable item ${n}: enter a valid SRP.`;
+      else if (rSource.length < 2) refsErr = `Comparable item ${n}: enter the source (e.g. DTI Price Monitoring).`;
+      else if (rUrl && !HTTPS_RE.test(rUrl)) refsErr = `Comparable item ${n}: the source link must start with https://`;
+      if (refsErr) break;
+      dtiReferences.push({ name: rName, brand: clean(r.brand), size: clean(r.size), srp: rSrp, sourceName: rSource, sourceUrl: rUrl, asOf: r.asOf });
+    }
+    setRefsError(refsErr);
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0 || refsErr) return;
 
     setBusy(true);
     setFormError("");
@@ -145,6 +192,7 @@ export function ProductFormModal({
       price,
       lowStockThreshold: threshold,
       published: values.published,
+      dtiReferences,
       ...(image ? { image } : {}),
     };
     const r = editing
@@ -164,7 +212,8 @@ export function ProductFormModal({
       setErrors(mapped);
       if (Object.keys(mapped).length > 0) return;
     }
-    setFormError(r.data.message ?? "We couldn't save the product. Please try again.");
+    const firstErr = r.data.errors ? Object.values(r.data.errors)[0] : undefined;
+    setFormError(firstErr ?? r.data.message ?? "We couldn't save the product. Please try again.");
   }
 
   const label = (id: string, text: string, optional = false) => (
@@ -291,6 +340,67 @@ export function ProductFormModal({
               {err("stock")}
             </div>
           )}
+
+          {/* DTI comparable products (fair price indicator) */}
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-medium text-white">
+                DTI comparable products <span className="text-white/50">(optional)</span>
+              </p>
+              <button
+                type="button"
+                disabled={refs.length >= MAX_REFS}
+                onClick={() => setRefs((r) => [...r, { ...EMPTY_REF }])}
+                className="rounded-full border border-[#c8933a] px-3 py-1.5 text-xs font-semibold text-[#f4d587] transition-colors hover:bg-[#c8933a]/15 disabled:opacity-50"
+              >
+                + Add item
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-white/50">
+              Similar DTI-regulated products. Shoppers see the average SRP and how much more affordable this product is, with your source.
+            </p>
+
+            <div className="mt-3 space-y-3">
+              {refs.map((r, i) => (
+                <div key={i} className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input className={cn(INPUT, "border-white/15")} placeholder="Product name" aria-label={`Item ${i + 1} name`} value={r.name} onChange={(e) => setRef(i, "name", e.target.value)} maxLength={120} />
+                    <input className={cn(INPUT, "border-white/15")} placeholder="Brand" aria-label={`Item ${i + 1} brand`} value={r.brand} onChange={(e) => setRef(i, "brand", e.target.value)} maxLength={80} />
+                    <input className={cn(INPUT, "border-white/15")} placeholder="Size (e.g. 200 g)" aria-label={`Item ${i + 1} size`} value={r.size} onChange={(e) => setRef(i, "size", e.target.value)} maxLength={40} />
+                    <input className={cn(INPUT, "border-white/15")} placeholder="DTI SRP (PHP)" aria-label={`Item ${i + 1} SRP`} value={r.srp} onChange={(e) => setRef(i, "srp", e.target.value)} inputMode="decimal" />
+                    <input className={cn(INPUT, "border-white/15")} placeholder="Source (e.g. DTI SRP Bulletin)" aria-label={`Item ${i + 1} source`} value={r.sourceName} onChange={(e) => setRef(i, "sourceName", e.target.value)} maxLength={120} />
+                    <input className={cn(INPUT, "border-white/15")} type="date" aria-label={`Item ${i + 1} as-of date`} value={r.asOf} onChange={(e) => setRef(i, "asOf", e.target.value)} />
+                  </div>
+                  <input className={cn(INPUT, "border-white/15")} placeholder="Source link (https://…, optional)" aria-label={`Item ${i + 1} source link`} value={r.sourceUrl} onChange={(e) => setRef(i, "sourceUrl", e.target.value)} maxLength={500} />
+                  <button
+                    type="button"
+                    onClick={() => setRefs((rows) => rows.filter((_, idx) => idx !== i))}
+                    className="text-xs font-semibold text-red-200 hover:text-red-100"
+                  >
+                    Remove item
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {previewAvg !== null && (
+              <p className="mt-3 rounded-xl bg-white/5 px-4 py-3 text-sm text-white/70">
+                Average SRP: <span className="font-semibold text-white">PHP {previewAvg.toFixed(2)}</span>
+                {Number.isFinite(previewPrice) && previewPrice > 0 && (
+                  previewPrice < previewAvg ? (
+                    <> · shown as <span className="font-semibold text-emerald-200">{Math.round(((previewAvg - previewPrice) / previewAvg) * 100)}% more affordable</span></>
+                  ) : (
+                    <> · price isn&apos;t below the average, so the remark will be hidden</>
+                  )
+                )}
+              </p>
+            )}
+            {refsError && (
+              <p role="alert" className="mt-2 text-sm text-red-300">
+                {refsError}
+              </p>
+            )}
+          </div>
 
           <label className="flex cursor-pointer items-start gap-3 text-sm text-white/90">
             <input

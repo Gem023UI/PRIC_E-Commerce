@@ -76,6 +76,7 @@ export const createProduct: RequestHandler = async (req, res) => {
         stock: body.stock,
         lowStockThreshold: body.lowStockThreshold,
         published: body.published,
+        dtiReferences: body.dtiReferences ?? [],
       });
     } catch (err) {
       if ((err as { code?: number }).code !== 11000) throw err; // only retry id collisions
@@ -110,6 +111,7 @@ export const updateProduct: RequestHandler = async (req, res) => {
   if (body.price !== undefined) product.price = round2(body.price);
   if (body.lowStockThreshold !== undefined) product.lowStockThreshold = body.lowStockThreshold;
   if (body.published !== undefined) product.published = body.published;
+  if (body.dtiReferences !== undefined) product.set("dtiReferences", body.dtiReferences);
   await product.save();
 
   await respondWithProduct(res, id);

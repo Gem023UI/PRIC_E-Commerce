@@ -1,4 +1,5 @@
 import type { Metric, RangeInfo } from "@/lib/admin-stats";
+import type { DtiReference } from "@/data/products";
 
 export type StockStatus = "ok" | "low" | "out";
 
@@ -11,6 +12,7 @@ export type AdminProduct = {
   stock: number;
   lowStockThreshold: number;
   published: boolean;
+  dtiReferences: DtiReference[];
   status: StockStatus;
   /** Units ordered in the last 30 days. */
   sold30: number;
