@@ -2,8 +2,10 @@ import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 
 import type { RequestHandler } from "express";
 import jwt from "jsonwebtoken";
+import type { Types } from "mongoose";
 
-import { MAX_LINE_QUANTITY, SHIPPING_FEE } from "../config/catalog";import { env } from "../config/env";
+import { MAX_LINE_QUANTITY, SHIPPING_FEE } from "../config/catalog";
+import { env } from "../config/env";
 import { GuestOtp } from "../database/models/guestOtp.model";
 import {
   ORDER_STATUS_PRIORITY,
@@ -11,19 +13,20 @@ import {
   type OrderRecord,
   type OrderStatus,
 } from "../database/models/order.model";
+import { Product } from "../database/models/product.model";
 import {
   GUEST_COOKIE,
   GUEST_TTL_S,
   guestCookieOptions,
   readVerifiedSession,
 } from "../middlewares/guestAuth.middleware";
+import { claimCoupon, previewCoupon, publicCoupon, releaseClaim } from "../services/coupons.service";
 import { sendOrderConfirmation, sendOrderOtpEmail } from "../services/orderMail.service";
+import { recordOrderMovements, releaseStock, reserveStock } from "../services/products.service";
 import { HttpError } from "../utils/httpError";
 import { logger } from "../utils/logger";
 import { generateTrackingCode, trackingUrl } from "../utils/trackingCode";
-import type { CreateOrderInput } from "../validators/order.validator";
-import { Product } from "../database/models/product.model";
-import { recordOrderMovements, releaseStock, reserveStock } from "../services/products.service";
+import type { CouponCheckInput, CreateOrderInput } from "../validators/order.validator";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_MS = 30 * 1000;
@@ -154,6 +157,8 @@ function toPublic(o: OrderRecord) {
     itemCount: o.itemCount,
     subtotal: o.subtotal,
     shippingFee: o.shippingFee,
+    discountTotal: o.discountTotal ?? 0,
+    couponCode: o.couponCode ?? "",
     total: o.total,
     notes: o.notes,
     createdAt: o.createdAt,
@@ -171,20 +176,12 @@ async function insertWithUniqueCode(data: Record<string, unknown>) {
   throw new HttpError(500, "Could not generate a tracking code. Please try again.");
 }
 
-export const createOrder: RequestHandler = async (req, res) => {
-  const body = req.body as CreateOrderInput;
+type PricedItem = { productId: number; name: string; price: number; image: string; quantity: number };
 
-  // The email on the order must be the one this browser verified.
-  if (res.locals.guestEmail !== body.email) {
-    res
-      .status(401)
-      .json({ message: "Verify your email before placing the order.", code: "GUEST_UNVERIFIED" });
-    return;
-  }
-
-  // Merge duplicate lines, then price everything from the live product catalog.
+/** Merges duplicate lines and prices everything from the live product catalog. Null if anything is unavailable. */
+async function priceItems(input: { productId: number; quantity: number }[]): Promise<PricedItem[] | null> {
   const lines = new Map<number, number>();
-  for (const it of body.items) {
+  for (const it of input) {
     lines.set(
       it.productId,
       Math.min((lines.get(it.productId) ?? 0) + it.quantity, MAX_LINE_QUANTITY),
@@ -200,23 +197,51 @@ export const createOrder: RequestHandler = async (req, res) => {
     .lean()) as unknown as { productId: number; name: string; price: number; image: string }[];
   const byId = new Map(found.map((p) => [p.productId, p]));
 
-  const items: { productId: number; name: string; price: number; image: string; quantity: number }[] = [];
+  const items: PricedItem[] = [];
   for (const [productId, quantity] of lines) {
     const product = byId.get(productId);
-    if (!product) {
-      res.status(400).json({
-        message: "One or more items are no longer available.",
-        errors: { items: "One or more items are no longer available." },
-      });
-      return;
-    }
-    items.push({
-      productId,
-      name: product.name,
-      price: product.price,
-      image: product.image,
-      quantity,
-    });
+    if (!product) return null;
+    items.push({ productId, name: product.name, price: product.price, image: product.image, quantity });
+  }
+  return items;
+}
+
+const UNAVAILABLE = "One or more items are no longer available.";
+
+/** Cart page: checks a coupon against the live subtotal. Nothing is consumed. */
+export const checkCoupon: RequestHandler = async (req, res) => {
+  const { code, items: raw } = req.body as CouponCheckInput;
+
+  const items = await priceItems(raw);
+  if (!items) {
+    res.status(400).json({ message: UNAVAILABLE, errors: { items: UNAVAILABLE } });
+    return;
+  }
+  const subtotal = round2(items.reduce((s, i) => s + i.price * i.quantity, 0));
+
+  const check = await previewCoupon(code, subtotal);
+  if (!check.ok) {
+    res.status(400).json({ message: check.message, code: "invalid_coupon", errors: { code: check.message } });
+    return;
+  }
+  res.json({ coupon: publicCoupon(check.coupon), discount: check.discount, subtotal });
+};
+
+export const createOrder: RequestHandler = async (req, res) => {
+  const body = req.body as CreateOrderInput;
+
+  // The email on the order must be the one this browser verified.
+  if (res.locals.guestEmail !== body.email) {
+    res
+      .status(401)
+      .json({ message: "Verify your email before placing the order.", code: "GUEST_UNVERIFIED" });
+    return;
+  }
+
+  const items = await priceItems(body.items);
+  if (!items) {
+    res.status(400).json({ message: UNAVAILABLE, errors: { items: UNAVAILABLE } });
+    return;
   }
 
   // Reserve stock first so two shoppers can't both buy the last unit.
@@ -232,7 +257,31 @@ export const createOrder: RequestHandler = async (req, res) => {
 
   const itemCount = items.reduce((s, i) => s + i.quantity, 0);
   const subtotal = round2(items.reduce((s, i) => s + i.price * i.quantity, 0));
-  const total = round2(subtotal + SHIPPING_FEE);
+
+  // Re-validate the coupon server-side and take one use atomically.
+  let coupon: { id: Types.ObjectId; code: string; type: string; value: number; discount: number } | null = null;
+  if (body.couponCode) {
+    const claim = await claimCoupon(body.couponCode, subtotal);
+    if (!claim.ok) {
+      await releaseStock(reservation.reserved);
+      res.status(400).json({
+        message: claim.message,
+        code: "invalid_coupon",
+        errors: { couponCode: claim.message },
+      });
+      return;
+    }
+    coupon = {
+      id: claim.coupon._id,
+      code: claim.coupon.code,
+      type: claim.coupon.type,
+      value: claim.coupon.value,
+      discount: claim.discount,
+    };
+  }
+
+  const discount = coupon?.discount ?? 0;
+  const total = round2(subtotal - discount + SHIPPING_FEE);
 
   let doc: Awaited<ReturnType<typeof insertWithUniqueCode>>;
   try {
@@ -249,13 +298,20 @@ export const createOrder: RequestHandler = async (req, res) => {
       itemCount,
       subtotal,
       shippingFee: SHIPPING_FEE,
+      discountTotal: discount,
+      couponId: coupon?.id ?? null,
+      couponCode: coupon?.code ?? "",
+      couponType: coupon?.type ?? "",
+      couponValue: coupon?.value ?? 0,
       total,
       paymentMethod: body.paymentMethod,
       notes: body.notes ?? "",
       stockDeducted: true,
     });
   } catch (err) {
-    await releaseStock(reservation.reserved); // never keep stock for an order that wasn't saved
+    // never keep stock or a coupon use for an order that wasn't saved
+    await releaseStock(reservation.reserved);
+    if (coupon) await releaseClaim(coupon.id);
     throw err;
   }
   const order = doc.toObject() as unknown as OrderRecord;

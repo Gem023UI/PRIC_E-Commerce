@@ -63,6 +63,22 @@ export const createOrderSchema = z.object({
     .max(20, "Too many items in one order."),
   paymentMethod: z.enum(PAYMENT_METHODS, { error: "Choose a payment method." }),
   notes: optionalText(300),
+    couponCode: z
+    .string()
+    .max(60)
+    .transform((s) => s.trim().toUpperCase())
+    .pipe(z.string().max(24, "That coupon code isn't valid."))
+    .optional(),
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+
+export const couponCheckSchema = z.object({
+  code: z
+    .string({ error: "Enter a coupon code." })
+    .max(60, "That coupon code isn't valid.")
+    .transform((s) => s.trim().toUpperCase())
+    .pipe(z.string().min(1, "Enter a coupon code.").max(24, "That coupon code isn't valid.")),
+  items: createOrderSchema.shape.items,
+});
+export type CouponCheckInput = z.infer<typeof couponCheckSchema>;

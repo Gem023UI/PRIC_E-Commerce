@@ -86,8 +86,13 @@ const orderSchema = new Schema(
     paymentStatus: { type: String, enum: PAYMENT_STATUSES, default: "unpaid", index: true },
     status: { type: String, enum: ORDER_STATUSES, default: "to_confirm", index: true },
     notes: { type: String, default: "" },
-    // Adjustments: no UI for these yet, so they stay 0 (shown as PHP 0.00 in Business Performance).
-    discountTotal: { type: Number, default: 0, min: 0 },
+    // Coupon snapshot (the coupon itself can be edited or deleted later).
+    couponId: { type: Schema.Types.ObjectId, ref: "Coupon", default: null },
+    couponCode: { type: String, default: "" },
+    couponType: { type: String, default: "" },
+    couponValue: { type: Number, default: 0 },
+    /** Set once the coupon use was given back (order cancelled). */
+    couponReleased: { type: Boolean, default: false },
     refundedAmount: { type: Number, default: 0, min: 0 },
     // Delivery assignment (set from Order management, used by the rider pages).
     rider: { type: Schema.Types.ObjectId, ref: "User", default: null },

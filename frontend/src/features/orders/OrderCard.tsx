@@ -127,6 +127,19 @@ export default function OrderCard({ order }: { order: Order }) {
                 <dt className="text-white/70">Subtotal</dt>
                 <dd>{peso(order.subtotal)}</dd>
               </div>
+              {order.couponCode && (
+                <div className="flex justify-between">
+                  <dt className="text-white/70">
+                    Coupon <span className="font-semibold text-[#f4d587]">{order.couponCode}</span>
+                    {order.status === "cancelled" && (
+                      <span className="text-white/50"> (not used, order cancelled)</span>
+                    )}
+                  </dt>
+                  <dd className={order.status === "cancelled" ? "text-white/50 line-through" : "text-emerald-300"}>
+                    -{peso(order.discountTotal)}
+                  </dd>
+                </div>
+              )}
               <div className="flex justify-between">
                 <dt className="text-white/70">Shipping</dt>
                 <dd>{peso(order.shippingFee)}</dd>

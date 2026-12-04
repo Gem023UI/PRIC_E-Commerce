@@ -39,6 +39,7 @@ import {
 } from "@/lib/orders";
 import { GOLD_GRADIENT } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { clearCoupon, useCouponQuote } from "@/lib/coupon";
 
 import OrderSuccess from "./OrderSuccess";
 import PaymentPicker from "./PaymentPicker";
@@ -121,7 +122,11 @@ export function CheckoutPage() {
   );
 
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
-  const total = subtotal + SHIPPING_FEE;
+
+  const usingCart = buyId <= 0;
+  const coupon = useCouponQuote(items, usingCart);
+  const discount = coupon.quote && coupon.status !== "invalid" ? coupon.quote.discount : 0;
+  const total = Math.max(subtotal - discount, 0) + SHIPPING_FEE;
 
   const isVerified = verifiedEmail !== null && verifiedEmail === toEmail(values.email);
 
@@ -260,13 +265,17 @@ export function CheckoutPage() {
         items: items.map((i) => ({ productId: i.id, quantity: i.quantity })),
         paymentMethod: payment,
         notes: clean.notes || undefined,
+        couponCode: usingCart && coupon.code && coupon.status !== "invalid" ? coupon.code : undefined,
       },
     });
 
     if (r.ok && r.data.order) {
       saveProfile(clean, pin);
       setStoredEmail(clean.email);
-      if (!buyNow) clearCart();
+      if (!buyNow) {
+        clearCart();
+        clearCoupon();
+      }
       setPlaced(r.data.order);
       setStatus("idle");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -286,7 +295,10 @@ export function CheckoutPage() {
       for (const [k, msg] of Object.entries(r.data.errors)) {
         if (k in clean) mapped[k as keyof CheckoutValues] = msg;
         else if (k === "paymentMethod") mapped.payment = msg;
-        else other = msg;
+        else if (k === "couponCode") {
+          clearCoupon();
+          other = `${msg} The coupon was removed, so please review your total and try again.`;
+        } else other = msg;
       }
       setErrors(mapped);
       setServerError(other);
@@ -572,6 +584,12 @@ export function CheckoutPage() {
               <dt className="text-white/70">Subtotal</dt>
               <dd>{peso(subtotal)}</dd>
             </div>
+            {discount > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-white/70">Discount ({coupon.code})</dt>
+                <dd className="text-emerald-300">-{peso(discount)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-white/70">Shipping</dt>
               <dd>{peso(SHIPPING_FEE)}</dd>
@@ -581,6 +599,12 @@ export function CheckoutPage() {
               <dd>{peso(total)}</dd>
             </div>
           </dl>
+
+          {usingCart && coupon.status === "invalid" && (
+            <p role="alert" className="mt-3 text-sm text-red-300">
+              {coupon.error} It won&apos;t be applied. You can change it in your cart.
+            </p>
+          )}
 
           <div aria-live="polite" className="mt-4 min-h-5">
             {status === "error" && (

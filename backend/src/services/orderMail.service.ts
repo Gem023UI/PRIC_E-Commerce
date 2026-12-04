@@ -75,6 +75,9 @@ export async function sendOrderConfirmation(o: OrderRecord) {
     ...o.items.map((i) => `${i.name} x${i.quantity} - ${peso(i.price * i.quantity)}`),
     "",
     `Subtotal: ${peso(o.subtotal)}`,
+        ...(o.discountTotal > 0
+      ? [`Discount${o.couponCode ? ` (${o.couponCode})` : ""}: -${peso(o.discountTotal)}`]
+      : []),
     `Shipping: ${peso(o.shippingFee)}`,
     `Total: ${peso(o.total)}`,
     "",
@@ -113,6 +116,7 @@ export async function sendOrderConfirmation(o: OrderRecord) {
             ${itemRows}
             <tr><td colspan="3" style="border-top:1px solid #333;padding-top:8px"></td></tr>
             ${totalRow("Subtotal", peso(o.subtotal))}
+            ${o.discountTotal > 0 ? totalRow(`Discount${o.couponCode ? ` (${o.couponCode})` : ""}`, `-${peso(o.discountTotal)}`) : ""}
             ${totalRow("Shipping", peso(o.shippingFee))}
             ${totalRow("Total", peso(o.total), true)}
           </table>

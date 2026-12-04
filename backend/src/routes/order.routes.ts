@@ -9,11 +9,12 @@ import {
   listOrders,
   sendOtp,
   verifyOtp,
+  checkCoupon,
 } from "../controllers/order.controller";
 import { requireGuest } from "../middlewares/guestAuth.middleware";
 import { validate } from "../middlewares/validate.middleware";
 import { otpRequestSchema, otpVerifySchema } from "../validators/inquiry.validator";
-import { createOrderSchema } from "../validators/order.validator";
+import { createOrderSchema, couponCheckSchema } from "../validators/order.validator";
 
 const base = {
   standardHeaders: "draft-8" as const,
@@ -32,6 +33,7 @@ const otpEmailLimiter = rateLimit({ ...base, windowMs: HOUR, limit: 5, keyGenera
 const verifyLimiter = rateLimit({ ...base, windowMs: FIFTEEN_MIN, limit: 20, keyGenerator: byIpAndEmail });
 const submitLimiter = rateLimit({ ...base, windowMs: HOUR, limit: 10, keyGenerator: byIp });
 const readLimiter = rateLimit({ ...base, windowMs: FIFTEEN_MIN, limit: 120, keyGenerator: byIp });
+const couponLimiter = rateLimit({ ...base, windowMs: FIFTEEN_MIN, limit: 30, keyGenerator: byIp });
 
 const router: Router = Router();
 
@@ -44,6 +46,7 @@ router.post("/otp", otpIpLimiter, validate(otpRequestSchema), otpEmailLimiter, s
 router.post("/otp/verify", validate(otpVerifySchema), verifyLimiter, verifyOtp);
 router.get("/session", readLimiter, getSession);
 router.post("/session/clear", readLimiter, clearSession);
+router.post("/coupon/validate", couponLimiter, validate(couponCheckSchema), checkCoupon);
 router.get("/", readLimiter, requireGuest, listOrders);
 router.post("/", submitLimiter, validate(createOrderSchema), requireGuest, createOrder);
 

@@ -269,6 +269,7 @@ export async function getOrderDetail(id: string) {
     subtotal: o.subtotal,
     shippingFee: o.shippingFee,
     discountTotal: o.discountTotal ?? 0,
+    couponCode: o.couponCode ?? "",
     refundedAmount: o.refundedAmount ?? 0,
     notes: o.notes,
     cancelReason: o.cancelReason ?? "",

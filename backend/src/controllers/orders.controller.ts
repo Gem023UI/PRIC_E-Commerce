@@ -23,6 +23,7 @@ import type {
   UpdateOrderStatusBody,
   UpdatePaymentBody,
 } from "../validators/admin.validator";
+import { releaseOrderCoupon } from "../services/coupons.service";
 
 function parseQuery<S extends z.ZodType>(schema: S, query: unknown): z.output<S> {
   const parsed = schema.safeParse(query);
@@ -106,7 +107,10 @@ export const updateStatus: RequestHandler = async (req, res) => {
 
   applyStatus(order, status, { kind: "admin", name: await adminName(req) }, note ?? "");
   await order.save();
-  if (status === "cancelled") await restoreOrderStock(order, await adminName(req));
+  if (status === "cancelled") {
+    await restoreOrderStock(order, await adminName(req));
+    await releaseOrderCoupon(order); // the coupon isn't consumed by a cancelled order
+  }
   await respondWithOrder(res, order._id);
 };
 

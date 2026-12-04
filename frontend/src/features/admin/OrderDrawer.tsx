@@ -223,6 +223,8 @@ export function OrderDrawer({
                     <div className="space-y-3 rounded-xl border border-white/15 bg-white/5 p-4">
                       <p className="text-sm text-white/85">
                         {actionLabel(order.status, pending.to)}?
+                        {pending.to === "cancelled" && order.couponCode &&
+                          ` The coupon ${order.couponCode} won't be counted as used.`}
                         {pending.to === "completed" &&
                           " Riders normally complete deliveries by scanning the customer's QR code. Use this only as an override."}
                       </p>
@@ -484,6 +486,12 @@ export function OrderDrawer({
                     <dt className="text-white/65">Subtotal</dt>
                     <dd className="tabular-nums">{formatPeso(order.subtotal)}</dd>
                   </div>
+                  {order.discountTotal > 0 && (
+                    <div className="flex justify-between">
+                      <dt className="text-white/65">Discount{order.couponCode ? ` (${order.couponCode})` : ""}</dt>
+                      <dd className="tabular-nums text-emerald-300">-{formatPeso(order.discountTotal)}</dd>
+                    </div>
+                  )}
                   <div className="flex justify-between">
                     <dt className="text-white/65">Shipping</dt>
                     <dd className="tabular-nums">{formatPeso(order.shippingFee)}</dd>

@@ -83,6 +83,12 @@ export default function OrderSuccess({ order }: { order: Order }) {
             <dt className="text-white/70">Subtotal</dt>
             <dd>{peso(order.subtotal)}</dd>
           </div>
+          {order.discountTotal > 0 && (
+            <div className="flex justify-between">
+              <dt className="text-white/70">Discount{order.couponCode ? ` (${order.couponCode})` : ""}</dt>
+              <dd className="text-emerald-300">-{peso(order.discountTotal)}</dd>
+            </div>
+          )}
           <div className="flex justify-between">
             <dt className="text-white/70">Shipping</dt>
             <dd>{peso(order.shippingFee)}</dd>

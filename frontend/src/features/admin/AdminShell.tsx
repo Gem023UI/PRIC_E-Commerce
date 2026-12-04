@@ -22,6 +22,13 @@ import {
   UsersIcon,
 } from "./icons";
 
+const TagIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M3 12V4h8l10 10-8 8L3 12z" />
+    <circle cx="7.5" cy="8.5" r="1.2" />
+  </svg>
+);
+
 /** Flip `ready` to true as each page is built; unfinished pages show a "Soon" tag. */
 const NAV = [
   { label: "Overview", href: "/admin", icon: GridIcon, ready: true },
@@ -30,6 +37,7 @@ const NAV = [
   { label: "Orders", href: "/admin/orders", icon: ClipboardIcon, ready: true },
   { label: "Products & Inventory", href: "/admin/products", icon: CubeIcon, ready: true },
   { label: "Cooperative engagement", href: "/admin/engagement", icon: MegaphoneIcon, ready: true },
+  { label: "Coupons", href: "/admin/coupons", icon: TagIcon, ready: true },
 ];
 
 const ROW =

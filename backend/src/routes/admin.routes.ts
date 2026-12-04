@@ -73,6 +73,13 @@ import {
   updateOrderStatusSchema,
   updatePaymentSchema,
 } from "../validators/admin.validator";
+import {
+  couponCreate,
+  couponDelete,
+  couponList,
+  couponUpdate,
+} from "../controllers/adminCoupons.controller";
+import { couponSchema as createCouponSchema, updateCouponSchema } from "../validators/coupon.validator";
 
 const inviteLimiter = rateLimit({
   standardHeaders: "draft-8",
@@ -120,6 +127,11 @@ router.patch("/products/:id", validate(updateProductSchema), updateProduct);
 router.post("/products/:id/stock", validate(stockAdjustSchema), adjustStock);
 router.delete("/products/:id", deleteProduct);
 router.post("/uploads/sign", signUpload);
+
+router.get("/coupons", couponList);
+router.post("/coupons", validate(createCouponSchema), couponCreate);
+router.patch("/coupons/:id", validate(updateCouponSchema), couponUpdate);
+router.delete("/coupons/:id", couponDelete);
 
 router.get("/engagement/stats", engagementStats);
 

@@ -68,6 +68,8 @@ export type Order = {
   itemCount: number;
   subtotal: number;
   shippingFee: number;
+  discountTotal: number;
+  couponCode: string;
   total: number;
   notes: string;
   createdAt: string;
