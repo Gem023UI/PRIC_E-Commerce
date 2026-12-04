@@ -201,7 +201,10 @@ export function ProductFormModal({
     setBusy(false);
 
     if (r.ok) {
-      onSaved(editing ? `${name} was updated.` : `${name} was added.`);
+      const drop =
+        editing && product.price > 0 && Math.round(((product.price - price) / product.price) * 100) >= 1;
+      const emailed = values.published && (!editing || drop);
+      onSaved(`${editing ? `${name} was updated.` : `${name} was added.`}${emailed ? " Members are being emailed." : ""}`);
       return;
     }
     if (r.data.errors) {

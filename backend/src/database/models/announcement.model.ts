@@ -9,6 +9,7 @@ const announcementSchema = new Schema(
     startDate: { type: String, required: true },
     endDate: { type: String, required: true },
     published: { type: Boolean, default: true },
+    emailedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

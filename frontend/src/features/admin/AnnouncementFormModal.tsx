@@ -78,7 +78,10 @@ export function AnnouncementFormModal({
       : await adminApi("/api/admin/announcements", { method: "POST", body });
     setBusy(false);
 
-    if (r.ok) return onSaved(editing ? "Announcement updated." : "Announcement created.");
+    if (r.ok) {
+      const base = editing ? "Announcement updated." : "Announcement created.";
+      return onSaved(!editing && v.published ? `${base} Members are being emailed.` : base);
+    }
     if (r.data.errors) {
       const mapped: Errors = {};
       for (const [k, msg] of Object.entries(r.data.errors)) if (k in v) mapped[k as Field] = msg;
@@ -137,7 +140,9 @@ export function AnnouncementFormModal({
           />
           <span>
             Visible on the website
-            <span className="block text-xs text-white/50">Untick to keep it as a draft. It only shows between the dates above.</span>
+            <span className="block text-xs text-white/50">
+              Untick to keep it as a draft. It only shows between the dates above. Members are emailed once, when it is first published.
+            </span>
           </span>
         </label>
 

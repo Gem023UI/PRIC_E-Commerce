@@ -5,6 +5,7 @@ import { Coupon, type CouponRecord } from "../database/models/coupon.model";
 import { serializeCoupon } from "../services/coupons.service";
 import { HttpError } from "../utils/httpError";
 import type { CreateCouponBody, UpdateCouponBody } from "../validators/coupon.validator";
+import { notifyNewCoupon } from "../services/memberMail.service";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const endOfDay = (s: string | null | undefined) => (s ? new Date(`${s}T23:59:59.999+08:00`) : null);
@@ -46,7 +47,9 @@ export const couponCreate: RequestHandler = async (req, res) => {
       usageLimit: body.usageLimit ?? null,
       active: body.active,
     });
-    res.status(201).json({ coupon: serializeCoupon(doc.toObject() as unknown as CouponRecord) });
+    const coupon = serializeCoupon(doc.toObject() as unknown as CouponRecord);
+    if (coupon.status === "active") notifyNewCoupon(coupon);
+    res.status(201).json({ coupon });
   } catch (err) {
     if ((err as { code?: number }).code === 11000) throw duplicate();
     throw err;

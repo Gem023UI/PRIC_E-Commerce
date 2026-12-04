@@ -1,5 +1,5 @@
 import type { Request, RequestHandler } from "express";
-import { isValidObjectId } from "mongoose";
+import { type Types, isValidObjectId } from "mongoose";
 import { z } from "zod";
 
 import { Announcement } from "../database/models/announcement.model";
@@ -38,6 +38,7 @@ import type {
   SeminarBody,
   SeminarUpdateBody,
 } from "../validators/engagement.validator";
+import { notifyNewAnnouncement } from "../services/memberMail.service";
 
 const idOf = (raw: unknown, what: string) => {
   const id = String(raw ?? "");
@@ -247,6 +248,19 @@ export const announcementsList: RequestHandler = async (_req, res) => {
 
 type AnnouncementDoc = Parameters<typeof adminAnnouncementShape>[0];
 
+/** Emails members the first time an announcement is published (claimed atomically, so never twice). */
+async function emailMembersOnce(doc: {
+  _id: Types.ObjectId;
+  title: string;
+  description: string;
+  image: string;
+  startDate: string;
+  endDate: string;
+}) {
+  const claimed = await Announcement.updateOne({ _id: doc._id, emailedAt: null }, { $set: { emailedAt: new Date() } });
+  if (claimed.modifiedCount === 1) notifyNewAnnouncement(doc);
+}
+
 export const announcementCreate: RequestHandler = async (req, res) => {
   const b = req.body as AnnouncementBody;
   const doc = await Announcement.create({
@@ -257,6 +271,7 @@ export const announcementCreate: RequestHandler = async (req, res) => {
     endDate: b.endDate,
     published: b.published,
   });
+  if (doc.published) await emailMembersOnce(doc);
   res.status(201).json({ announcement: adminAnnouncementShape(doc.toObject() as unknown as AnnouncementDoc) });
 };
 
@@ -264,7 +279,8 @@ export const announcementUpdate: RequestHandler = async (req, res) => {
   const b = req.body as AnnouncementUpdateBody;
   const doc = await Announcement.findById(idOf(req.params.id, "Announcement"));
   if (!doc) throw new HttpError(404, "Announcement not found");
-
+  
+  const wasPublished = doc.published;
   const startDate = b.startDate ?? doc.startDate;
   const endDate = b.endDate ?? doc.endDate;
   if (endDate < startDate) {
@@ -280,6 +296,7 @@ export const announcementUpdate: RequestHandler = async (req, res) => {
   doc.startDate = startDate;
   doc.endDate = endDate;
   await doc.save();
+  if (!wasPublished && doc.published) await emailMembersOnce(doc);
 
   res.json({ announcement: adminAnnouncementShape(doc.toObject() as unknown as AnnouncementDoc) });
 };

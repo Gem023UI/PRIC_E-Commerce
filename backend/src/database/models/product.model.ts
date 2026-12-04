@@ -7,7 +7,6 @@ const dtiReferenceSchema = new Schema(
     size: { type: String, default: "", trim: true, maxlength: 40 },
     /** DTI suggested retail price (PHP) of the comparable item. */
     srp: { type: Number, required: true, min: 0 },
-    /** Where the SRP came from, shown to shoppers for credibility. */
     sourceName: { type: String, required: true, trim: true, maxlength: 120 },
     sourceUrl: { type: String, default: "", maxlength: 500 },
     asOf: { type: Date, default: null },
@@ -26,8 +25,8 @@ const productSchema = new Schema(
     stock: { type: Number, required: true, min: 0, default: 0 },
     lowStockThreshold: { type: Number, required: true, min: 0, default: 10 },
     published: { type: Boolean, default: true },
+    launchPending: { type: Boolean, default: false },
     dtiReferences: { type: [dtiReferenceSchema], default: [] },
-    /** Soft delete: past orders and analytics keep working. */
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true },

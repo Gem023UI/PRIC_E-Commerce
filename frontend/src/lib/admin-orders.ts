@@ -29,6 +29,7 @@ export type AdminOrderDetail = AdminOrderRow & {
   subtotal: number;
   shippingFee: number;
   discountTotal: number;
+  couponCode: string;
   refundedAmount: number;
   notes: string;
   cancelReason: string;

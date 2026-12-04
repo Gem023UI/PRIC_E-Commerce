@@ -3,6 +3,8 @@ import { Schema, model } from "mongoose";
 export const USER_STATUSES = ["pending", "verified", "deactivated"] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 export const USER_ROLES = ["customer", "admin", "rider"] as const;
+export const MEMBER_STATUSES = ["pre_member", "fully_pledged"] as const;
+export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 export type UserRole = (typeof USER_ROLES)[number];
 
 const accountSchema = new Schema(
@@ -39,6 +41,7 @@ const userSchema = new Schema(
       default: "customer",
       index: true,
     },
+    memberStatus: { type: String, enum: MEMBER_STATUSES, default: "pre_member" },
     image: { type: String },
     accounts: { type: [accountSchema], default: [] },
     termsAcceptedAt: { type: Date },

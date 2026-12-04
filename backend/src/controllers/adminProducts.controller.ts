@@ -19,6 +19,8 @@ import type {
   StockAdjustBody,
   UpdateProductBody,
 } from "../validators/product.validator";
+import { buildFairPrice } from "../services/fairPrice.service";
+import { notifyNewProduct, notifyPriceDrop } from "../services/memberMail.service";
 
 const PLACEHOLDER_IMAGE = "/products.png";
 
@@ -76,6 +78,7 @@ export const createProduct: RequestHandler = async (req, res) => {
         stock: body.stock,
         lowStockThreshold: body.lowStockThreshold,
         published: body.published,
+        launchPending: !body.published,
         dtiReferences: body.dtiReferences ?? [],
       });
     } catch (err) {
@@ -94,6 +97,10 @@ export const createProduct: RequestHandler = async (req, res) => {
       by: await adminName(req),
     });
   }
+  if (created.published) {
+    const plain = created.toObject();
+    notifyNewProduct(plain, buildFairPrice(plain.price, plain.dtiReferences)?.percentCheaper ?? null);
+  }
 
   await respondWithProduct(res, created.productId, 201);
 };
@@ -105,6 +112,9 @@ export const updateProduct: RequestHandler = async (req, res) => {
   const product = await Product.findOne({ productId: id, deletedAt: null });
   if (!product) throw new HttpError(404, "Product not found");
 
+  const wasPublished = product.published;
+  const oldPrice = product.price;
+
   if (body.name !== undefined) product.name = body.name;
   if (body.description !== undefined) product.description = body.description;
   if (body.image !== undefined) product.image = body.image;
@@ -113,6 +123,20 @@ export const updateProduct: RequestHandler = async (req, res) => {
   if (body.published !== undefined) product.published = body.published;
   if (body.dtiReferences !== undefined) product.set("dtiReferences", body.dtiReferences);
   await product.save();
+
+  if (product.published) {
+    const plain = product.toObject();
+    const percentCheaper = buildFairPrice(plain.price, plain.dtiReferences)?.percentCheaper ?? null;
+
+    // A product added as hidden is announced the first time it is shown (claimed atomically).
+    const launched =
+      !wasPublished &&
+      (await Product.updateOne({ _id: product._id, launchPending: true }, { $set: { launchPending: false } }))
+        .modifiedCount === 1;
+
+    if (launched) notifyNewProduct(plain, percentCheaper);
+    else if (product.price < oldPrice) notifyPriceDrop(plain, oldPrice, percentCheaper);
+  }
 
   await respondWithProduct(res, id);
 };

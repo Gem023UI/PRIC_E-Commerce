@@ -268,10 +268,7 @@ function CouponForm({
       : await adminApi("/api/admin/coupons", { method: "POST", body });
     setBusy(false);
 
-    if (r.ok) {
-      onSaved(editing ? `${code} was updated.` : `${code} was added.`);
-      return;
-    }
+  onSaved(editing ? `${code} was updated.` : `${code} was added.${v.active ? " Members are being emailed." : ""}`);
     if (r.data.errors) {
       setErrors(r.data.errors);
       if (Object.keys(r.data.errors).some((k) => k in v)) return;
