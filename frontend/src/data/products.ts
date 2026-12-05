@@ -29,6 +29,7 @@ export interface ProductItem {
   /** True when stock is at or below the product's low-stock level. */
   lowStock: boolean;
   fairPrice?: FairPrice | null;
+  rating?: { average: number; count: number };
 }
 
 export const BRAND_LOGO =

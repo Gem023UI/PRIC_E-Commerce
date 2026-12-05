@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
-
-import { listProducts } from "../controllers/products.controller";
+import { getProduct, listProductFeedback, listProducts } from "../controllers/products.controller";
 
 const limiter = rateLimit({
   standardHeaders: "draft-8",
@@ -20,5 +19,7 @@ router.use((_req, res, next) => {
 });
 
 router.get("/", limiter, listProducts);
+router.get("/:id", limiter, getProduct);
+router.get("/:id/feedback", limiter, listProductFeedback);
 
 export default router;

@@ -73,6 +73,7 @@ export type Order = {
   total: number;
   notes: string;
   createdAt: string;
+  reviewedProductIds: number[];
 };
 
 export const peso = (n: number) =>

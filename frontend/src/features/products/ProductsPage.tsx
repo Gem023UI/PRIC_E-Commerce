@@ -1,18 +1,15 @@
 "use client";
 
-import * as React from "react";
 import Link from "next/link";
-import { createPortal } from "react-dom";
 
 import PageShell from "@/components/layout/pageshell";
 import { MetallicGoldText } from "@/components/brand/MetallicGoldText";
 import { Reveal } from "@/components/motion/Reveal";
-import { BRAND_LOGO, type ProductItem } from "@/data/products";
+import { StarRating } from "@/components/ui/StarRating";
+import { BRAND_LOGO } from "@/data/products";
 import { useProducts } from "@/lib/products";
 import { anton } from "@/lib/fonts";
 import { GOLD_GRADIENT } from "@/lib/theme";
-
-import { ProductDetail } from "@/features/products/ProductDetails";
 
 const titleStyle = {
   fontSize: "clamp(2.75rem, 8vw, 6rem)",
@@ -24,23 +21,8 @@ const headingStyle = {
   lineHeight: 1.15,
 } as const;
 
-type Selected = { product: ProductItem; rect: DOMRect };
-
 export default function ProductsPage() {
   const { products, loading, error } = useProducts();
-  const [selected, setSelected] = React.useState<Selected | null>(null);
-  const thumbRefs = React.useRef<Record<number, HTMLDivElement | null>>({});
-
-  const getThumbRect = React.useCallback(
-    (id: number) => thumbRefs.current[id]?.getBoundingClientRect() ?? null,
-    [],
-  );
-  const handleClosed = React.useCallback(() => setSelected(null), []);
-
-  const open = (product: ProductItem) => {
-    const rect = getThumbRect(product.id);
-    if (rect) setSelected({ product, rect });
-  };
 
   return (
     <PageShell>
@@ -132,22 +114,12 @@ export default function ProductsPage() {
         <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-3 md:gap-x-12">
           {products.map((p, i) => (
             <Reveal key={p.id} delay={(i % 3) * 120}>
-              <button
-                type="button"
-                onClick={() => open(p)}
+              <Link
+                href={`/products/${p.id}`}
                 aria-label={`View ${p.name}`}
-                className="relative block w-full cursor-pointer text-center transition-transform duration-300 ease-out hover:z-10 hover:scale-[1.2] focus-visible:z-10 focus-visible:scale-[1.2] focus-visible:outline-none"
+                className="relative block w-full text-center transition-transform duration-300 ease-out hover:z-10 hover:scale-[1.2] focus-visible:z-10 focus-visible:scale-[1.2] focus-visible:outline-none"
               >
-                <div
-                  ref={(el) => {
-                    thumbRefs.current[p.id] = el;
-                  }}
-                  className="aspect-square w-full"
-                  style={{
-                    visibility:
-                      selected?.product.id === p.id ? "hidden" : "visible",
-                  }}
-                >
+                <div className="aspect-square w-full">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={p.image}
@@ -163,23 +135,17 @@ export default function ProductsPage() {
                 <p className="mt-3 text-sm font-medium leading-snug md:text-base">
                   {p.name}
                 </p>
-              </button>
+                {p.rating && p.rating.count > 0 && (
+                  <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-white/70">
+                    <StarRating value={p.rating.average} size={14} />
+                    <span>({p.rating.count})</span>
+                  </p>
+                )}
+              </Link>
             </Reveal>
           ))}
         </div>
       </section>
-
-      {selected &&
-        createPortal(
-          <ProductDetail
-            key={selected.product.id}
-            product={selected.product}
-            fromRect={selected.rect}
-            getReturnRect={getThumbRect}
-            onClosed={handleClosed}
-          />,
-          document.body,
-        )}
     </PageShell>
   );
 }

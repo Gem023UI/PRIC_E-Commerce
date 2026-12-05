@@ -26,6 +26,7 @@ import { recordOrderMovements, releaseStock, reserveStock } from "../services/pr
 import { HttpError } from "../utils/httpError";
 import { logger } from "../utils/logger";
 import { generateTrackingCode, trackingUrl } from "../utils/trackingCode";
+import { ProductFeedback } from "../database/models/feedback.model";
 import type { CouponCheckInput, CreateOrderInput } from "../validators/order.validator";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -126,7 +127,7 @@ export const clearSession: RequestHandler = (_req, res) => {
 
 /* ---------------- Orders ---------------- */
 
-function toPublic(o: OrderRecord) {
+function toPublic(o: OrderRecord, reviewedProductIds: number[] = []) {
   return {
     id: String(o._id),
     trackingCode: o.trackingCode,
@@ -162,6 +163,7 @@ function toPublic(o: OrderRecord) {
     total: o.total,
     notes: o.notes,
     createdAt: o.createdAt,
+    reviewedProductIds,
   };
 }
 
@@ -340,6 +342,15 @@ export const listOrders: RequestHandler = async (_req, res) => {
     .limit(200)
     .lean()) as unknown as OrderRecord[];
 
+  const reviews = (await ProductFeedback.find({ orderId: { $in: docs.map((d) => d._id) } })
+    .select("orderId productId")
+    .lean()) as unknown as { orderId: Types.ObjectId; productId: number }[];
+  const reviewed = new Map<string, number[]>();
+  for (const r of reviews) {
+    const key = String(r.orderId);
+    reviewed.set(key, [...(reviewed.get(key) ?? []), r.productId]);
+  }
+
   const orders = docs
     .sort(
       (a, b) =>
@@ -347,7 +358,7 @@ export const listOrders: RequestHandler = async (_req, res) => {
           ORDER_STATUS_PRIORITY[b.status as OrderStatus] ||
         b.createdAt.getTime() - a.createdAt.getTime(),
     )
-    .map(toPublic);
+    .map((o) => toPublic(o, reviewed.get(String(o._id)) ?? []));
 
   res.json({ orders });
 };

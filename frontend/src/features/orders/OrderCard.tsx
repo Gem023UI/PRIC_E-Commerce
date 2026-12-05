@@ -10,8 +10,10 @@ import {
   peso,
   type Order,
   type OrderStatus,
+  type OrderItem,
 } from "@/lib/orders";
 import { cn } from "@/lib/utils";
+import FeedbackForm from "./FeedbackForm";
 
 const DeliveryMap = dynamic(() => import("./DeliveryMap"), {
   ssr: false,
@@ -37,6 +39,8 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 
 export default function OrderCard({ order }: { order: Order }) {
   const [open, setOpen] = React.useState(false);
+  const [reviewed, setReviewed] = React.useState<number[]>(order.reviewedProductIds ?? []);
+  const [reviewing, setReviewing] = React.useState<OrderItem | null>(null);
   const panelId = React.useId();
   const a = order.address;
   const address = [a.street, `Brgy. ${a.barangay}`, a.city, a.province, a.postalCode]
@@ -116,6 +120,20 @@ export default function OrderCard({ order }: { order: Order }) {
                     <p className="text-xs text-white/60">
                       Qty {i.quantity} &middot; {peso(i.price)} each
                     </p>
+                    {order.status === "completed" &&
+                    (reviewed.includes(i.productId) ? (
+                      <span className="shrink-0 rounded-full border border-emerald-300/40 px-3 py-1 text-xs font-semibold text-emerald-200">
+                        Reviewed
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setReviewing(i)}
+                        className="shrink-0 rounded-full border border-[#c8933a] px-3 py-1 text-xs font-semibold text-[#f4d587] transition-colors hover:bg-[#c8933a]/15"
+                      >
+                        Rate
+                      </button>
+                    ))}
                   </div>
                   <p className="font-semibold">{peso(i.price * i.quantity)}</p>
                 </li>
@@ -197,6 +215,17 @@ export default function OrderCard({ order }: { order: Order }) {
           </div>
         </div>
       </div>
+      {reviewing && (
+        <FeedbackForm
+          orderId={order.id}
+          item={reviewing}
+          onClose={() => setReviewing(null)}
+          onSaved={(productId) => {
+            setReviewed((r) => (r.includes(productId) ? r : [...r, productId]));
+            setReviewing(null);
+          }}
+        />
+      )}
     </article>
   );
 }

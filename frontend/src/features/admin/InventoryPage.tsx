@@ -16,6 +16,7 @@ import { RangeToolbar } from "./RangeToolBar";
 import { StockModal } from "./StockModal";
 import { ErrorBanner } from "./ui";
 import { useAdminStat, useRangeState } from "./use-admin-stat";
+import { FeedbackPanel } from "./FeedbackPanel";
 
 type Notice = { type: "success" | "error"; message: string } | null;
 
@@ -148,6 +149,7 @@ export function InventoryPage({ initialRange }: { initialRange: RangeKey }) {
           onNotice={setNotice}
         />
       </div>
+      <FeedbackPanel />
 
       {editing && (
         <ProductFormModal

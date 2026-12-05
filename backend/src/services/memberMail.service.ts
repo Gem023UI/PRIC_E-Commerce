@@ -126,11 +126,11 @@ const affordableNote = (pct: number | null) =>
   pct ? `${pct}% more affordable than the DTI average for similar products` : "";
 
 export function notifyNewProduct(
-  p: { name: string; description?: string | null; image?: string | null; price: number },
+  p: { productId: number; name: string; description?: string | null; image?: string | null; price: number },
   percentCheaper: number | null,
 ) {
   dispatch("new-product", () => {
-    const url = `${env.FRONTEND_URL}/products`;
+    const url = `${env.FRONTEND_URL}/products/${p.productId}`;
     const note = affordableNote(percentCheaper);
     return {
       subject: `New at PRIC: ${p.name}`,
@@ -149,7 +149,7 @@ export function notifyNewProduct(
 }
 
 export function notifyPriceDrop(
-  p: { name: string; image?: string | null; price: number },
+  p: { productId: number; name: string; image?: string | null; price: number },
   oldPrice: number,
   percentCheaper: number | null,
 ) {
@@ -157,7 +157,7 @@ export function notifyPriceDrop(
   if (pct < 1) return;
 
   dispatch("price-drop", () => {
-    const url = `${env.FRONTEND_URL}/products`;
+    const url = `${env.FRONTEND_URL}/products/${p.productId}`;
     const note = affordableNote(percentCheaper);
     return {
       subject: `${pct}% off ${p.name} at PRIC`,

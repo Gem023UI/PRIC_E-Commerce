@@ -3,28 +3,40 @@ import { Product, type ProductRecord } from "../database/models/product.model";
 import { StockMovement } from "../database/models/stockMovement.model";
 import type { OrderDoc } from "./orderWorkFlow.service";
 import { buildFairPrice } from "./fairPrice.service";
+import { ratingSummaries } from "./feedback.service";
 
 export type StockStatus = "ok" | "low" | "out";
 
 export const stockStatus = (stock: number, threshold: number): StockStatus =>
   stock <= 0 ? "out" : stock <= threshold ? "low" : "ok";
 
-/** What the public site sees: only visible, non-deleted products. */
-export async function listPublicProducts() {
-  const rows = (await Product.find({ deletedAt: null, published: true })
-    .sort({ productId: 1 })
-    .lean()) as unknown as ProductRecord[];
+const PUBLIC = { deletedAt: null, published: true };
 
-  return rows.map((p) => ({
-    id: p.productId,
-    name: p.name,
-    description: p.description,
-    image: p.image,
-    price: p.price,
-    stock: p.stock,
-    lowStock: stockStatus(p.stock, p.lowStockThreshold) === "low",
-    fairPrice: buildFairPrice(p.price, p.dtiReferences),
-  }));
+const publicShape = (p: ProductRecord, rating?: { average: number; count: number }) => ({
+  id: p.productId,
+  name: p.name,
+  description: p.description,
+  image: p.image,
+  price: p.price,
+  stock: p.stock,
+  lowStock: stockStatus(p.stock, p.lowStockThreshold) === "low",
+  fairPrice: buildFairPrice(p.price, p.dtiReferences),
+  rating: rating ?? { average: 0, count: 0 },
+});
+
+export async function listPublicProducts() {
+  const [rows, ratings] = await Promise.all([
+    Product.find(PUBLIC).sort({ productId: 1 }).lean(),
+    ratingSummaries(),
+  ]);
+  return (rows as unknown as ProductRecord[]).map((p) => publicShape(p, ratings.get(p.productId)));
+}
+
+export async function getPublicProduct(productId: number) {
+  const row = (await Product.findOne({ productId, ...PUBLIC }).lean()) as unknown as ProductRecord | null;
+  if (!row) return null;
+  const ratings = await ratingSummaries(productId);
+  return publicShape(row, ratings.get(productId));
 }
 
 /* ---------------------------------- reserving ---------------------------------- */
