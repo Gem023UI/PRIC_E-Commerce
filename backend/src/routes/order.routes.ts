@@ -10,6 +10,7 @@ import {
   sendOtp,
   verifyOtp,
   checkCoupon,
+  getTracking,
 } from "../controllers/order.controller";
 import { requireGuest } from "../middlewares/guestAuth.middleware";
 import { validate } from "../middlewares/validate.middleware";
@@ -37,6 +38,7 @@ const submitLimiter = rateLimit({ ...base, windowMs: HOUR, limit: 10, keyGenerat
 const readLimiter = rateLimit({ ...base, windowMs: FIFTEEN_MIN, limit: 120, keyGenerator: byIp });
 const couponLimiter = rateLimit({ ...base, windowMs: FIFTEEN_MIN, limit: 30, keyGenerator: byIp });
 const feedbackLimiter = rateLimit({ ...base, windowMs: HOUR, limit: 20, keyGenerator: byIp });
+const trackLimiter = rateLimit({ ...base, windowMs: 60 * 1000, limit: 120, keyGenerator: byIp });
 
 const router: Router = Router();
 
@@ -52,6 +54,7 @@ router.post("/session/clear", readLimiter, clearSession);
 router.post("/coupon/validate", couponLimiter, validate(couponCheckSchema), checkCoupon);
 router.post("/feedback/uploads/sign", feedbackLimiter, requireGuest, signFeedbackUpload);
 router.post("/:id/feedback", feedbackLimiter, requireGuest, validate(createFeedbackSchema), createFeedback);
+router.get("/:id/tracking", trackLimiter, requireGuest, getTracking);
 router.get("/", readLimiter, requireGuest, listOrders);
 router.post("/", submitLimiter, validate(createOrderSchema), requireGuest, createOrder);
 

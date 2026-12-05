@@ -209,7 +209,7 @@ export default function OrderCard({ order }: { order: Order }) {
                 <p className="mb-3 text-[11px] uppercase tracking-widest text-white/55">
                   Delivery in progress
                 </p>
-                <DeliveryMap lat={a.lat} lng={a.lng} />
+                <DeliveryMap orderId={order.id} lat={a.lat} lng={a.lng} />
               </div>
             )}
           </div>

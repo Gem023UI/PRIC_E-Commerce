@@ -7,6 +7,7 @@ import { applyStatus } from "../services/orderWorkFlow.service";
 import { safeEqual } from "../utils/crypto";
 import { HttpError } from "../utils/httpError";
 import { logger } from "../utils/logger";
+import { etaFor, publicRoute, refreshRouteIfNeeded, type StoredRoute } from "../services/tracking.service";
 
 /*
  * Riders only ever see their own assigned orders, and never the full tracking code:
@@ -166,4 +167,31 @@ export const scanOrder: RequestHandler = async (req, res) => {
         : "Delivery confirmed.",
     order: detail(asRecord(order.toObject())),
   });
+};
+
+type LocationBody = { lat: number; lng: number; accuracy?: number; heading?: number; routeAt?: string };
+
+/** The rider app posts its position every few seconds while a delivery is in progress. */
+export const updateLocation: RequestHandler = async (req, res) => {
+  const body = req.body as LocationBody;
+  const order = await findOwnOrder(req, req.params.id);
+
+  if (order.status !== "on_delivery") {
+    throw new HttpError(409, "Start the delivery before sharing your location.", "not_started");
+  }
+
+  const plain = order.toObject() as unknown as OrderRecord;
+  const pos = { lat: body.lat, lng: body.lng };
+  const dest = { lat: plain.address.lat, lng: plain.address.lng };
+  const current = (plain.deliveryRoute ?? null) as unknown as StoredRoute | null;
+
+  const route = await refreshRouteIfNeeded(String(order._id), current, pos, dest);
+
+  const set: Record<string, unknown> = {
+    riderLocation: { ...pos, accuracy: body.accuracy ?? null, heading: body.heading ?? null, at: new Date() },
+  };
+  if (route && route !== current) set.deliveryRoute = route;
+  await Order.updateOne({ _id: order._id, status: "on_delivery" }, { $set: set });
+
+  res.json({ ok: true, route: publicRoute(route, body.routeAt), eta: etaFor(route, pos, dest) });
 };

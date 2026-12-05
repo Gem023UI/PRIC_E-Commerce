@@ -7,7 +7,9 @@ import {
   listMyOrders,
   scanOrder,
   startDelivery,
+  updateLocation,
 } from "../controllers/rider.controller";
+
 import { requireAuth, requireRole } from "../middlewares/auth.middleware";
 import { validate } from "../middlewares/validate.middleware";
 
@@ -20,11 +22,29 @@ const scanLimiter = rateLimit({
   keyGenerator: (req) => ipKeyGenerator(req.ip ?? ""),
 });
 
+const locationLimiter = rateLimit({
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Too many location updates." },
+  windowMs: 60 * 1000,
+  limit: 60,
+  keyGenerator: (req) => String(req.auth?.userId ?? ipKeyGenerator(req.ip ?? "")),
+});
+
 const startSchema = z.object({
   packageComplete: z.literal(true, { error: "Confirm that the package is complete." }),
 });
+
 const scanSchema = z.object({
   code: z.string({ error: "Scan or enter the order code." }).min(1).max(400),
+});
+
+const locationSchema = z.object({
+  lat: z.number().min(4).max(22),
+  lng: z.number().min(116).max(128),
+  accuracy: z.number().min(0).max(100_000).optional(),
+  heading: z.number().min(0).max(360).optional(),
+  routeAt: z.string().max(40).optional(),
 });
 
 const router: Router = Router();
@@ -40,5 +60,6 @@ router.get("/orders", listMyOrders);
 router.get("/orders/:id", getMyOrder);
 router.post("/orders/:id/start", validate(startSchema), startDelivery);
 router.post("/orders/:id/scan", scanLimiter, validate(scanSchema), scanOrder);
+router.post("/orders/:id/location", locationLimiter, validate(locationSchema), updateLocation);
 
 export default router;

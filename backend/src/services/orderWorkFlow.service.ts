@@ -29,6 +29,8 @@ export function applyStatus(order: OrderDoc, next: OrderStatus, actor: Actor, no
   const now = new Date();
 
   order.set("status", next);
+  order.set("riderLocation", null);
+  order.set("deliveryRoute", null);
 
   if (next === "on_delivery") order.set("deliveryStartedAt", now);
   if (next === "to_ship" && prev === "on_delivery") order.set("deliveryStartedAt", null);

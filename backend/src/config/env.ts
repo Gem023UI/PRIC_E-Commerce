@@ -17,6 +17,7 @@ const schema = z.object({
   SMTP_PASS: z.string().min(1),
   MAIL_FROM: z.string().min(1),
   MARKETING_EMAIL: z.email(),
+  OSRM_URL: z.url().default("https://router.project-osrm.org"),
 
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -42,5 +43,6 @@ if (!parsed.success) {
 export const env = {
   ...parsed.data,
   FRONTEND_URL: parsed.data.FRONTEND_URL.replace(/\/$/, ""),
+  OSRM_URL: parsed.data.OSRM_URL.replace(/\/$/, ""),
   isProd: parsed.data.NODE_ENV === "production",
 };

@@ -1,9 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
-
 import type { RequestHandler } from "express";
 import jwt from "jsonwebtoken";
-import type { Types } from "mongoose";
-
+import { isValidObjectId, type Types } from "mongoose";
 import { MAX_LINE_QUANTITY, SHIPPING_FEE } from "../config/catalog";
 import { env } from "../config/env";
 import { GuestOtp } from "../database/models/guestOtp.model";
@@ -28,6 +26,8 @@ import { logger } from "../utils/logger";
 import { generateTrackingCode, trackingUrl } from "../utils/trackingCode";
 import { ProductFeedback } from "../database/models/feedback.model";
 import type { CouponCheckInput, CreateOrderInput } from "../validators/order.validator";
+import { maskName } from "../services/feedback.service";
+import { etaFor, publicRoute, type StoredRoute } from "../services/tracking.service";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_MS = 30 * 1000;
@@ -361,4 +361,49 @@ export const listOrders: RequestHandler = async (_req, res) => {
     .map((o) => toPublic(o, reviewed.get(String(o._id)) ?? []));
 
   res.json({ orders });
+};
+
+type TrackedOrder = Omit<OrderRecord, "rider"> & {
+  rider: { firstName: string; lastName?: string | null } | null;
+};
+
+/** Live delivery status for the shopper who owns the order. */
+export const getTracking: RequestHandler = async (req, res) => {
+  const email = res.locals.guestEmail as string;
+  const id = String(req.params.id ?? "");
+  if (!isValidObjectId(id)) throw new HttpError(404, "Order not found");
+
+  const o = (await Order.findOne({ _id: id, email })
+    .populate({ path: "rider", select: "firstName lastName" })
+    .lean()) as unknown as TrackedOrder | null;
+  if (!o) throw new HttpError(404, "Order not found");
+
+  const destination = { lat: o.address.lat, lng: o.address.lng };
+  if (o.status !== "on_delivery") {
+    res.json({ status: o.status, live: false, destination });
+    return;
+  }
+
+  const now = Date.now();
+  const loc = o.riderLocation ?? null;
+  const route = (o.deliveryRoute ?? null) as unknown as StoredRoute | null;
+  const knownAt = typeof req.query.routeAt === "string" ? req.query.routeAt : undefined;
+  const eta = loc ? etaFor(route, loc, destination, now) : null;
+
+  res.json({
+    status: o.status,
+    live: true,
+    destination,
+    rider: o.rider ? maskName(`${o.rider.firstName} ${o.rider.lastName ?? ""}`) : null,
+    location: loc
+      ? { lat: loc.lat, lng: loc.lng, heading: loc.heading ?? null, at: loc.at.toISOString() }
+      : null,
+    stale: !loc || now - loc.at.getTime() > 30_000,
+    route: publicRoute(route, knownAt),
+    eta: eta && {
+      seconds: eta.seconds,
+      source: eta.source,
+      arriveAt: new Date(now + eta.seconds * 1000).toISOString(),
+    },
+  });
 };

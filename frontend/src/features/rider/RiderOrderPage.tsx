@@ -165,7 +165,7 @@ export function RiderOrderPage({ id }: { id: string }) {
       {/* Delivery mode: map plus the scan button, on the same screen */}
       {inTransit && (
         <>
-          <DeliveryNavigator dest={{ lat: a.lat, lng: a.lng }} />
+          <DeliveryNavigator orderId={order.id} dest={{ lat: a.lat, lng: a.lng }} />
           <button
             type="button"
             onClick={() => setScanning(true)}

@@ -66,6 +66,34 @@ const historySchema = new Schema(
   { _id: false },
 );
 
+const pointSchema = new Schema(
+  { lat: { type: Number, required: true }, lng: { type: Number, required: true } },
+  { _id: false },
+);
+
+const locationSchema = new Schema(
+  {
+    lat: { type: Number, required: true },
+    lng: { type: Number, required: true },
+    accuracy: { type: Number, default: null },
+    heading: { type: Number, default: null },
+    at: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
+const routeSchema = new Schema(
+  {
+    /** [lat, lng] pairs from the rider's position to the customer. */
+    points: { type: [[Number]], default: [] },
+    meters: { type: Number, required: true },
+    seconds: { type: Number, required: true },
+    from: { type: pointSchema, required: true },
+    at: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const orderSchema = new Schema(
   {
     trackingCode: { type: String, required: true, unique: true },
@@ -101,6 +129,8 @@ const orderSchema = new Schema(
     completedAt: { type: Date, default: null },
     cancelledAt: { type: Date, default: null },
     deliveryStartedAt: { type: Date, default: null },
+    riderLocation: { type: locationSchema, default: null },
+    deliveryRoute: { type: routeSchema, default: null },
     cancelReason: { type: String, default: "" },
     stockDeducted: { type: Boolean, default: false },
     stockRestored: { type: Boolean, default: false },
