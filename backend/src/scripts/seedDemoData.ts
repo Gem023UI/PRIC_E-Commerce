@@ -42,23 +42,39 @@ async function seed() {
   const products = rows.map((r) => ({ id: r.productId, name: r.name, price: r.price }));
   const now = Date.now();
 
+  // Demo buyers have consistent taste, so the recommender has real patterns to learn.
+  const match = (re: RegExp) => products.filter((p) => re.test(p.name));
+  const POOLS = [
+    match(/ginger brew|salabat/i), // 0: ginger-brew drinkers
+    match(/turmeric|moringa|honey|oregano/i), // 1: wellness
+    match(/cookies|brittle/i), // 2: snackers
+    products, // 3: mixed
+  ].map((pool) => (pool.length > 0 ? pool : products));
+  const BUYERS = 60;
+
   let orderCount = 0;
   for (let d = DAYS; d >= 0; d--) {
     for (let i = 0, n = randomInt(0, 6); i < n; i++) {
       const createdAt = new Date(now - d * DAY + randomInt(0, DAY));
       if (createdAt.getTime() > now) continue;
 
+      const buyer = randomInt(1, BUYERS + 1);
+      const persona = buyer % POOLS.length;
       const lines = new Map<number, { productId: number; name: string; price: number; quantity: number }>();
-      for (let k = 0, m = randomInt(1, 4); k < m; k++) {
-        const p = pick(products);
+      const add = (p: (typeof products)[number]) => {
         const prev = lines.get(p.id);
         lines.set(p.id, {
           productId: p.id,
           name: p.name,
           price: p.price,
-          quantity: (prev?.quantity ?? 0) + randomInt(1, 5),
+          quantity: (prev?.quantity ?? 0) + randomInt(1, 3),
         });
+      };
+      for (let k = 0, m = randomInt(1, 4); k < m; k++) {
+        add(randomInt(100) < 80 ? pick(POOLS[persona]!) : pick(products));
       }
+      // Snackers often add a drink to the same order: a clear "bought together" pattern.
+      if (persona === 2 && randomInt(100) < 45) add(pick(POOLS[0]!));
       const items = [...lines.values()];
       const itemCount = items.reduce((s, x) => s + x.quantity, 0);
       const subtotal = items.reduce((s, x) => s + x.price * x.quantity, 0);
@@ -69,8 +85,8 @@ async function seed() {
 
       await Order.create({
         trackingCode: generateTrackingCode(createdAt),
-        email: `buyer${randomInt(1, 40)}${DEMO_EMAIL.source.replace(/\\/g, "").replace("$", "")}`,
-        fullName: `Demo Buyer ${randomInt(1, 40)}`,
+        email: `buyer${buyer}${DEMO_EMAIL.source.replace(/\\/g, "").replace("$", "")}`,
+        fullName: `Demo Buyer ${buyer}`,
         phone: "09171234567",
         address: {
           street: "123 Sample Street",

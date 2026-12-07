@@ -19,6 +19,7 @@ import {
 } from "@/lib/orders";
 import { GOLD_GRADIENT } from "@/lib/theme";
 import OrderInsights from "./OrderInsights";
+import OrderRecommendations from "./OrderRecommendations";
 
 import OrderCard from "./OrderCard";
 
@@ -172,7 +173,8 @@ export function OrdersPage() {
       {phase === "ready" && (
         <>
           {analytics && analytics.orders > 0 && <OrderInsights analytics={analytics} />}
-          {/* Batch 7: "Recommended for you" goes here, right below the summary tiles. */}
+          <OrderRecommendations key={analytics?.orders ?? 0} />
+          
           {orders.length > 0 && (
             <Reveal delay={80} className="mt-8 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">

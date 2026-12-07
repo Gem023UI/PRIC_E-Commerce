@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Request } from "express";
 import { Router } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
@@ -18,6 +19,7 @@ import { otpRequestSchema, otpVerifySchema } from "../validators/inquiry.validat
 import { createOrderSchema, couponCheckSchema } from "../validators/order.validator";
 import { createFeedback, signFeedbackUpload } from "../controllers/feedback.controller";
 import { createFeedbackSchema } from "../validators/feedback.validator";
+import { clickRecommendation, getRecommendations } from "../controllers/recommendations.controller";
 
 const base = {
   standardHeaders: "draft-8" as const,
@@ -39,6 +41,7 @@ const readLimiter = rateLimit({ ...base, windowMs: FIFTEEN_MIN, limit: 120, keyG
 const couponLimiter = rateLimit({ ...base, windowMs: FIFTEEN_MIN, limit: 30, keyGenerator: byIp });
 const feedbackLimiter = rateLimit({ ...base, windowMs: HOUR, limit: 20, keyGenerator: byIp });
 const trackLimiter = rateLimit({ ...base, windowMs: 60 * 1000, limit: 120, keyGenerator: byIp });
+const clickSchema = z.object({ productId: z.number().int().positive() });
 
 const router: Router = Router();
 
@@ -55,6 +58,8 @@ router.post("/coupon/validate", couponLimiter, validate(couponCheckSchema), chec
 router.post("/feedback/uploads/sign", feedbackLimiter, requireGuest, signFeedbackUpload);
 router.post("/:id/feedback", feedbackLimiter, requireGuest, validate(createFeedbackSchema), createFeedback);
 router.get("/:id/tracking", trackLimiter, requireGuest, getTracking);
+router.get("/recommendations", readLimiter, requireGuest, getRecommendations);
+router.post("/recommendations/click", readLimiter, validate(clickSchema), requireGuest, clickRecommendation);
 router.get("/", readLimiter, requireGuest, listOrders);
 router.post("/", submitLimiter, validate(createOrderSchema), requireGuest, createOrder);
 

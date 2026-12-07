@@ -20,6 +20,7 @@ import {
   MegaphoneIcon,
   MenuIcon,
   UsersIcon,
+  SparklesIcon
 } from "./icons";
 
 const TagIcon = ({ className }: { className?: string }) => (
@@ -38,6 +39,7 @@ const NAV = [
   { label: "Products & Inventory", href: "/admin/products", icon: CubeIcon, ready: true },
   { label: "Cooperative engagement", href: "/admin/engagement", icon: MegaphoneIcon, ready: true },
   { label: "Coupons", href: "/admin/coupons", icon: TagIcon, ready: true },
+  { label: "Customer insights", href: "/admin/insights", icon: SparklesIcon, ready: true },
 ];
 
 const ROW =

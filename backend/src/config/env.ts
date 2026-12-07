@@ -18,6 +18,8 @@ const schema = z.object({
   MAIL_FROM: z.string().min(1),
   MARKETING_EMAIL: z.email(),
   OSRM_URL: z.url().default("https://router.project-osrm.org"),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  LLM_MODEL: z.string().default("claude-sonnet-5-5"),
 
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
