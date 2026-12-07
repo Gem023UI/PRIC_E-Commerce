@@ -1,6 +1,6 @@
 import type { Request, RequestHandler } from "express";
-import { isValidObjectId } from "mongoose";
-
+import { Types, isValidObjectId } from "mongoose";
+import { z } from "zod";
 import { Order, type OrderRecord, type OrderStatus } from "../database/models/order.model";
 import { User } from "../database/models/user.model";
 import { applyStatus } from "../services/orderWorkFlow.service";
@@ -10,6 +10,9 @@ import { logger } from "../utils/logger";
 import { etaFor, publicRoute, refreshRouteIfNeeded, type StoredRoute } from "../services/tracking.service";
 import { signUpload, uploadsConfigured } from "../services/cloudinary.service";
 import type { UpdateRiderProfileBody } from "../validators/rider.validator";
+import { riderRatingSummary, riderReviewsPage } from "../services/riderFeedback.service";
+import { MONGO_TZ } from "../utils/dateRange";
+import { parseQuery } from "../utils/parseQuery";
 
 /*
  * Riders only ever see their own assigned orders, and never the full tracking code:
@@ -248,4 +251,47 @@ export const signProfileUpload: RequestHandler = (_req, res) => {
     throw new HttpError(503, "Photo uploads aren't available right now.", "uploads_disabled");
   }
   res.json(signUpload("pric/riders"));
+};
+
+/* --------------------------------- analytics --------------------------------- */
+
+const analyticsQuery = z.object({ range: z.enum(["7", "30", "90", "all"]).default("30") });
+const reviewsQuery = z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) });
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+// MongoDB's $dayOfWeek counts 1 = Sunday ... 7 = Saturday.
+const MONGO_DAY = [2, 3, 4, 5, 6, 7, 1];
+
+export const getAnalytics: RequestHandler = async (req, res) => {
+  const { range } = parseQuery(analyticsQuery, req.query);
+  const riderId = new Types.ObjectId(String(req.auth!.userId));
+  const since = range === "all" ? null : new Date(Date.now() - Number(range) * 86_400_000);
+
+  const [total, rows, rating, reviews] = await Promise.all([
+    Order.countDocuments({ rider: riderId, status: "completed" }),
+    Order.aggregate<{ _id: number; n: number }>([
+      { $match: { rider: riderId, status: "completed" } },
+      { $addFields: { doneAt: { $ifNull: ["$completedAt", "$createdAt"] } } },
+      ...(since ? [{ $match: { doneAt: { $gte: since } } }] : []),
+      { $group: { _id: { $dayOfWeek: { date: "$doneAt", timezone: MONGO_TZ } }, n: { $sum: 1 } } },
+    ]),
+    riderRatingSummary(riderId),
+    riderReviewsPage(riderId, 1),
+  ]);
+
+  const byDay = new Map(rows.map((r) => [r._id, r.n]));
+  const byWeekday = WEEKDAYS.map((day, i) => ({ day, orders: byDay.get(MONGO_DAY[i]!) ?? 0 }));
+
+  res.json({
+    range,
+    delivered: { total, inRange: byWeekday.reduce((s, d) => s + d.orders, 0) },
+    byWeekday,
+    rating,
+    reviews,
+  });
+};
+
+export const getReviews: RequestHandler = async (req, res) => {
+  const { page } = parseQuery(reviewsQuery, req.query);
+  res.json(await riderReviewsPage(new Types.ObjectId(String(req.auth!.userId)), page));
 };

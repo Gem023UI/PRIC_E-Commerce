@@ -81,6 +81,7 @@ export type RiderRow = {
   email: string;
   phone: string;
   image: string;
+  rating: { average: number; count: number };
   accountState: "active" | "invited" | "deactivated";
   toShip: number;
   onDelivery: number;

@@ -74,6 +74,8 @@ export type Order = {
   notes: string;
   createdAt: string;
   reviewedProductIds: number[];
+  riderName: string | null;
+  riderReviewed: boolean;
 };
 
 export type OrderAnalytics = {

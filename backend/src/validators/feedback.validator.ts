@@ -51,3 +51,18 @@ export const feedbackHiddenSchema = z.object({
   hidden: z.boolean({ error: "Choose hidden or visible." }),
 });
 export type FeedbackHiddenBody = z.output<typeof feedbackHiddenSchema>;
+
+export const riderFeedbackSchema = z.object({
+  rating: z
+    .number({ error: "Choose a star rating." })
+    .int("Choose a star rating.")
+    .min(1, "Choose a star rating.")
+    .max(5, "Choose a star rating."),
+  comment: z
+    .string()
+    .max(1000, "Keep your comment under 500 characters.")
+    .transform(multiLine)
+    .pipe(z.string().max(500, "Keep your comment under 500 characters."))
+    .optional(),
+});
+export type RiderFeedbackInput = z.output<typeof riderFeedbackSchema>;

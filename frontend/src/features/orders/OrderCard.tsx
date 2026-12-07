@@ -9,11 +9,14 @@ import {
   paymentNote,
   peso,
   type Order,
-  type OrderStatus,
   type OrderItem,
+  type OrderStatus,
 } from "@/lib/orders";
 import { cn } from "@/lib/utils";
+
 import FeedbackForm from "./FeedbackForm";
+import ReviewPrompt from "./ReviewPrompt";
+import RiderFeedbackForm from "./RiderFeedbackForm";
 
 const DeliveryMap = dynamic(() => import("./DeliveryMap"), {
   ssr: false,
@@ -28,6 +31,11 @@ const BADGE: Record<OrderStatus, string> = {
   cancelled: "border-red-300/50 bg-red-300/15 text-red-200",
 };
 
+const RATE_BTN =
+  "shrink-0 rounded-full border border-[#c8933a] px-3 py-1 text-xs font-semibold text-[#f4d587] transition-colors hover:bg-[#c8933a]/15";
+const DONE_TAG =
+  "shrink-0 rounded-full border border-emerald-300/40 px-3 py-1 text-xs font-semibold text-emerald-200";
+
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
@@ -37,11 +45,24 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-export default function OrderCard({ order }: { order: Order }) {
+export default function OrderCard({
+  order: initial,
+  onReviewed,
+}: {
+  order: Order;
+  /** Called after any product or rider review is saved, so the page can refresh its summary. */
+  onReviewed?: () => void;
+}) {
   const [open, setOpen] = React.useState(false);
-  const [reviewed, setReviewed] = React.useState<number[]>(order.reviewedProductIds ?? []);
+  const [delivered, setDelivered] = React.useState(false); // flipped to true when the live map sees the delivery finish
+  const [reviewed, setReviewed] = React.useState<number[]>(initial.reviewedProductIds ?? []);
+  const [riderDone, setRiderDone] = React.useState(initial.riderReviewed);
   const [reviewing, setReviewing] = React.useState<OrderItem | null>(null);
+  const [ratingRider, setRatingRider] = React.useState(false);
+  const [prompt, setPrompt] = React.useState(false);
   const panelId = React.useId();
+
+  const order: Order = delivered ? { ...initial, status: "completed" } : initial;
   const a = order.address;
   const address = [a.street, `Brgy. ${a.barangay}`, a.city, a.province, a.postalCode]
     .filter(Boolean)
@@ -120,22 +141,16 @@ export default function OrderCard({ order }: { order: Order }) {
                     <p className="text-xs text-white/60">
                       Qty {i.quantity} &middot; {peso(i.price)} each
                     </p>
-                    {order.status === "completed" &&
+                  </div>
+                  <p className="font-semibold">{peso(i.price * i.quantity)}</p>
+                  {order.status === "completed" &&
                     (reviewed.includes(i.productId) ? (
-                      <span className="shrink-0 rounded-full border border-emerald-300/40 px-3 py-1 text-xs font-semibold text-emerald-200">
-                        Reviewed
-                      </span>
+                      <span className={DONE_TAG}>Reviewed</span>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setReviewing(i)}
-                        className="shrink-0 rounded-full border border-[#c8933a] px-3 py-1 text-xs font-semibold text-[#f4d587] transition-colors hover:bg-[#c8933a]/15"
-                      >
+                      <button type="button" onClick={() => setReviewing(i)} className={RATE_BTN}>
                         Rate
                       </button>
                     ))}
-                  </div>
-                  <p className="font-semibold">{peso(i.price * i.quantity)}</p>
                 </li>
               ))}
             </ul>
@@ -202,6 +217,21 @@ export default function OrderCard({ order }: { order: Order }) {
                   <p className="mt-1 text-white/80">{order.notes}</p>
                 </div>
               )}
+              {order.status === "completed" && order.riderName && (
+                <div>
+                  <p className="text-[11px] uppercase tracking-widest text-white/55">Your rider</p>
+                  <div className="mt-1 flex items-center gap-3">
+                    <p className="font-semibold">{order.riderName}</p>
+                    {riderDone ? (
+                      <span className={DONE_TAG}>Rated</span>
+                    ) : (
+                      <button type="button" onClick={() => setRatingRider(true)} className={RATE_BTN}>
+                        Rate rider
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {order.status === "on_delivery" && open && (
@@ -209,12 +239,34 @@ export default function OrderCard({ order }: { order: Order }) {
                 <p className="mb-3 text-[11px] uppercase tracking-widest text-white/55">
                   Delivery in progress
                 </p>
-                <DeliveryMap orderId={order.id} lat={a.lat} lng={a.lng} />
+                <DeliveryMap
+                  orderId={order.id}
+                  lat={a.lat}
+                  lng={a.lng}
+                  onStatus={(status) => {
+                    if (status === "completed") {
+                      setDelivered(true);
+                      setPrompt(true);
+                    }
+                  }}
+                />
               </div>
             )}
           </div>
         </div>
       </div>
+
+      {prompt && (
+        <ReviewPrompt
+          order={order}
+          reviewed={reviewed}
+          riderDone={riderDone}
+          onRateProduct={setReviewing}
+          onRateRider={() => setRatingRider(true)}
+          onClose={() => setPrompt(false)}
+        />
+      )}
+
       {reviewing && (
         <FeedbackForm
           orderId={order.id}
@@ -223,6 +275,20 @@ export default function OrderCard({ order }: { order: Order }) {
           onSaved={(productId) => {
             setReviewed((r) => (r.includes(productId) ? r : [...r, productId]));
             setReviewing(null);
+            onReviewed?.();
+          }}
+        />
+      )}
+
+      {ratingRider && order.riderName && (
+        <RiderFeedbackForm
+          orderId={order.id}
+          riderName={order.riderName}
+          onClose={() => setRatingRider(false)}
+          onSaved={() => {
+            setRiderDone(true);
+            setRatingRider(false);
+            onReviewed?.();
           }}
         />
       )}

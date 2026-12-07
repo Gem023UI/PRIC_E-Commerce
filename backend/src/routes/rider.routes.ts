@@ -11,6 +11,8 @@ import {
   getProfile,
   signProfileUpload,
   updateProfile,
+  getAnalytics,
+  getReviews,
 } from "../controllers/rider.controller";
 import { updateRiderProfileSchema } from "../validators/rider.validator";
 import { requireAuth, requireRole } from "../middlewares/auth.middleware";
@@ -76,5 +78,7 @@ router.post("/orders/:id/location", locationLimiter, validate(locationSchema), u
 router.get("/profile", getProfile);
 router.patch("/profile", profileLimiter, validate(updateRiderProfileSchema), updateProfile);
 router.post("/uploads/sign", profileLimiter, signProfileUpload);
+router.get("/analytics", getAnalytics);
+router.get("/reviews", getReviews);
 
 export default router;

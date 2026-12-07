@@ -113,6 +113,17 @@ export function OrdersPage() {
     [orders, filter],
   );
 
+  const pendingReviews = React.useMemo(
+    () =>
+      orders.filter(
+        (o) =>
+          o.status === "completed" &&
+          (o.items.some((i) => !(o.reviewedProductIds ?? []).includes(i.productId)) ||
+            (!!o.riderName && !o.riderReviewed)),
+      ).length,
+    [orders],
+  );
+
   return (
     <div className="mx-auto max-w-5xl px-5 pb-20">
       <Reveal>
@@ -175,6 +186,21 @@ export function OrdersPage() {
           {analytics && analytics.orders > 0 && <OrderInsights analytics={analytics} />}
           <OrderRecommendations key={analytics?.orders ?? 0} />
           
+          {pendingReviews > 0 && (
+            <Reveal className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#c8933a]/40 bg-[#c8933a]/10 px-5 py-4">
+              <p className="text-sm text-white/90">
+                {pendingReviews} delivered {pendingReviews === 1 ? "order is" : "orders are"} waiting for your review.
+              </p>
+              <button
+                type="button"
+                onClick={() => setFilter("completed")}
+                className="rounded-full border border-[#c8933a] px-4 py-1.5 text-xs font-semibold text-[#f4d587] transition-colors hover:bg-[#c8933a]/15"
+              >
+                Show them
+              </button>
+            </Reveal>
+          )}
+
           {orders.length > 0 && (
             <Reveal delay={80} className="mt-8 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -225,7 +251,7 @@ export function OrdersPage() {
             <ul className="mt-6 flex flex-col gap-4">
               {visible.map((o, i) => (
                 <Reveal as="li" key={o.id} delay={Math.min(i, 6) * 60}>
-                  <OrderCard order={o} />
+                  <OrderCard order={o} onReviewed={() => void load()} />
                 </Reveal>
               ))}
             </ul>

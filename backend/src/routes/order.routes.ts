@@ -17,9 +17,9 @@ import { requireGuest } from "../middlewares/guestAuth.middleware";
 import { validate } from "../middlewares/validate.middleware";
 import { otpRequestSchema, otpVerifySchema } from "../validators/inquiry.validator";
 import { createOrderSchema, couponCheckSchema } from "../validators/order.validator";
-import { createFeedback, signFeedbackUpload } from "../controllers/feedback.controller";
-import { createFeedbackSchema } from "../validators/feedback.validator";
 import { clickRecommendation, getRecommendations } from "../controllers/recommendations.controller";
+import { createFeedback, createRiderFeedback, signFeedbackUpload } from "../controllers/feedback.controller";
+import { createFeedbackSchema, riderFeedbackSchema } from "../validators/feedback.validator";
 
 const base = {
   standardHeaders: "draft-8" as const,
@@ -57,6 +57,7 @@ router.post("/session/clear", readLimiter, clearSession);
 router.post("/coupon/validate", couponLimiter, validate(couponCheckSchema), checkCoupon);
 router.post("/feedback/uploads/sign", feedbackLimiter, requireGuest, signFeedbackUpload);
 router.post("/:id/feedback", feedbackLimiter, requireGuest, validate(createFeedbackSchema), createFeedback);
+router.post("/:id/rider-feedback", feedbackLimiter, requireGuest, validate(riderFeedbackSchema), createRiderFeedback);
 router.get("/:id/tracking", trackLimiter, requireGuest, getTracking);
 router.get("/recommendations", readLimiter, requireGuest, getRecommendations);
 router.post("/recommendations/click", readLimiter, validate(clickSchema), requireGuest, clickRecommendation);

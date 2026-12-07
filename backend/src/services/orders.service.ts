@@ -12,6 +12,7 @@ import { User } from "../database/models/user.model";
 import { buildBuckets, describeRange, type DateRange } from "../utils/dateRange";
 import { ADMIN_TRANSITIONS } from "./orderWorkFlow.service";
 import { bucketExpr, metric, round2 } from "./stats.service";
+import { ratingsByRider } from "./riderFeedback.service";
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const PAGE_SIZE = 20;
@@ -318,7 +319,7 @@ export async function listRiders() {
       },
     ]),
   ]);
-
+  const ratings = await ratingsByRider((ridersRaw as unknown as RiderUser[]).map((r) => r._id));
   const load = new Map(loadRows.map((r) => [String(r._id), r]));
 
   return (ridersRaw as unknown as RiderUser[]).map((r) => {
@@ -329,6 +330,7 @@ export async function listRiders() {
       email: r.email,
       phone: r.mobile ?? "",
       image: r.image ?? "",
+      rating: ratings.get(String(r._id)) ?? { average: 0, count: 0 },
       accountState:
         r.status === "deactivated" ? "deactivated" : r.passwordHash ? "active" : "invited",
       toShip: l?.toShip ?? 0,

@@ -100,6 +100,11 @@ export function RidersPanel({
                     <span className="truncate text-sm font-semibold text-white">{r.name}</span>
                     <AccountStateBadge state={r.accountState} />
                   </p>
+                    {r.rating.count > 0 && (
+                      <span className="text-xs font-semibold text-[#f4d587]">
+                        ★ {r.rating.average.toFixed(1)} <span className="font-normal text-white/45">({r.rating.count})</span>
+                      </span>
+                    )}
                   <p className="truncate text-xs text-white/50">
                     {r.email}
                     {r.phone && ` · ${displayPhone(r.phone)}`}

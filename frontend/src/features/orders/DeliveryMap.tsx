@@ -20,7 +20,18 @@ import {
 
 import { Fit, KeepInView, Resize, destIcon, riderIcon } from "./map-kit";
 
-export default function DeliveryMap({ orderId, lat, lng }: { orderId: string; lat: number; lng: number }) {
+export default function DeliveryMap({
+  orderId,
+  lat,
+  lng,
+  onStatus,
+}: {
+  orderId: string;
+  lat: number;
+  lng: number;
+  /** Called whenever the server reports the order is no longer out for delivery. */
+  onStatus?: (status: string) => void;
+}) {
   const dest = React.useMemo(() => ({ lat, lng }), [lat, lng]);
   const [data, setData] = React.useState<TrackingDto | null>(null);
   const [route, setRoute] = React.useState<Route | null>(null);
@@ -28,6 +39,8 @@ export default function DeliveryMap({ orderId, lat, lng }: { orderId: string; la
   const [fit, setFit] = React.useState(0);
 
   const routeRef = React.useRef<Route | null>(null);
+  const onStatusRef = React.useRef(onStatus);
+  onStatusRef.current = onStatus;
   const hadLocation = React.useRef(false);
 
   // Ask for the rider's position every few seconds while this map is open and visible.
@@ -51,7 +64,8 @@ export default function DeliveryMap({ orderId, lat, lng }: { orderId: string; la
       const d = r.data as TrackingDto;
       setError(false);
       setData(d);
-
+      if (!d.live) onStatusRef.current?.(d.status);
+      
       const merged = mergeRoute(routeRef.current, d.route);
       routeRef.current = merged;
       setRoute(merged);

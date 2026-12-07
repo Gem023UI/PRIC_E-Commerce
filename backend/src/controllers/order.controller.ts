@@ -29,6 +29,8 @@ import type { CouponCheckInput, CreateOrderInput } from "../validators/order.val
 import { maskName } from "../services/feedback.service";
 import { etaFor, publicRoute, type StoredRoute } from "../services/tracking.service";
 import { getOrderAnalytics } from "../services/orderAnalytics.service";
+import { RiderFeedback } from "../database/models/riderFeedback.model";
+import { User } from "../database/models/user.model";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_MS = 30 * 1000;
@@ -128,7 +130,11 @@ export const clearSession: RequestHandler = (_req, res) => {
 
 /* ---------------- Orders ---------------- */
 
-function toPublic(o: OrderRecord, reviewedProductIds: number[] = []) {
+function toPublic(
+  o: OrderRecord,
+  reviewedProductIds: number[] = [],
+  rider: { name: string | null; reviewed: boolean } = { name: null, reviewed: false },
+) {
   return {
     id: String(o._id),
     trackingCode: o.trackingCode,
@@ -165,6 +171,8 @@ function toPublic(o: OrderRecord, reviewedProductIds: number[] = []) {
     notes: o.notes,
     createdAt: o.createdAt,
     reviewedProductIds,
+    riderName: rider.name,
+    riderReviewed: rider.reviewed,
   };
 }
 
@@ -343,8 +351,9 @@ export const listOrders: RequestHandler = async (_req, res) => {
     Order.find({ email }).sort({ createdAt: -1 }).limit(200).lean() as unknown as Promise<OrderRecord[]>,
     getOrderAnalytics(email),
   ]);
+  const orderIds = docs.map((d) => d._id);
 
-  const reviews = (await ProductFeedback.find({ orderId: { $in: docs.map((d) => d._id) } })
+  const reviews = (await ProductFeedback.find({ orderId: { $in: orderIds } })
     .select("orderId productId")
     .lean()) as unknown as { orderId: Types.ObjectId; productId: number }[];
   const reviewed = new Map<string, number[]>();
@@ -353,6 +362,23 @@ export const listOrders: RequestHandler = async (_req, res) => {
     reviewed.set(key, [...(reviewed.get(key) ?? []), r.productId]);
   }
 
+  const riderIds = [...new Set(docs.filter((d) => d.rider).map((d) => String(d.rider)))];
+  const riderUsers = riderIds.length
+    ? ((await User.find({ _id: { $in: riderIds } })
+        .select("firstName lastName")
+        .lean()) as unknown as { _id: Types.ObjectId; firstName: string; lastName?: string | null }[])
+    : [];
+  const riderNames = new Map(
+    riderUsers.map((u) => [String(u._id), maskName(`${u.firstName} ${u.lastName ?? ""}`)]),
+  );
+  const riderRated = new Set(
+    (
+      (await RiderFeedback.find({ orderId: { $in: orderIds } })
+        .select("orderId")
+        .lean()) as unknown as { orderId: Types.ObjectId }[]
+    ).map((r) => String(r.orderId)),
+  );
+
   const orders = docs
     .sort(
       (a, b) =>
@@ -360,7 +386,12 @@ export const listOrders: RequestHandler = async (_req, res) => {
           ORDER_STATUS_PRIORITY[b.status as OrderStatus] ||
         b.createdAt.getTime() - a.createdAt.getTime(),
     )
-    .map((o) => toPublic(o, reviewed.get(String(o._id)) ?? []));
+    .map((o) =>
+      toPublic(o, reviewed.get(String(o._id)) ?? [], {
+        name: o.rider ? (riderNames.get(String(o.rider)) ?? null) : null,
+        reviewed: riderRated.has(String(o._id)),
+      }),
+    );
 
   res.json({ orders, analytics });
 };
