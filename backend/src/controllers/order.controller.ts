@@ -28,6 +28,7 @@ import { ProductFeedback } from "../database/models/feedback.model";
 import type { CouponCheckInput, CreateOrderInput } from "../validators/order.validator";
 import { maskName } from "../services/feedback.service";
 import { etaFor, publicRoute, type StoredRoute } from "../services/tracking.service";
+import { getOrderAnalytics } from "../services/orderAnalytics.service";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_MS = 30 * 1000;
@@ -337,10 +338,11 @@ export const createOrder: RequestHandler = async (req, res) => {
 
 export const listOrders: RequestHandler = async (_req, res) => {
   const email = res.locals.guestEmail as string;
-  const docs = (await Order.find({ email })
-    .sort({ createdAt: -1 })
-    .limit(200)
-    .lean()) as unknown as OrderRecord[];
+
+  const [docs, analytics] = await Promise.all([
+    Order.find({ email }).sort({ createdAt: -1 }).limit(200).lean() as unknown as Promise<OrderRecord[]>,
+    getOrderAnalytics(email),
+  ]);
 
   const reviews = (await ProductFeedback.find({ orderId: { $in: docs.map((d) => d._id) } })
     .select("orderId productId")
@@ -360,7 +362,7 @@ export const listOrders: RequestHandler = async (_req, res) => {
     )
     .map((o) => toPublic(o, reviewed.get(String(o._id)) ?? []));
 
-  res.json({ orders });
+  res.json({ orders, analytics });
 };
 
 type TrackedOrder = Omit<OrderRecord, "rider"> & {

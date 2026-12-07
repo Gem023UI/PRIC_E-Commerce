@@ -76,6 +76,15 @@ export type Order = {
   reviewedProductIds: number[];
 };
 
+export type OrderAnalytics = {
+  orders: number;
+  itemsBought: number;
+  totalSpent: number;
+  couponsUsed: number;
+  totalSaved: number;
+  favoriteProduct: { id: number; name: string; image: string; units: number } | null;
+};
+
 export const peso = (n: number) =>
   `PHP ${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 

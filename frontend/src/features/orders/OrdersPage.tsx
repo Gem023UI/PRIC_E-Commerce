@@ -15,8 +15,10 @@ import {
   setStoredEmail,
   type Order,
   type OrderStatus,
+  type OrderAnalytics,
 } from "@/lib/orders";
 import { GOLD_GRADIENT } from "@/lib/theme";
+import OrderInsights from "./OrderInsights";
 
 import OrderCard from "./OrderCard";
 
@@ -37,6 +39,7 @@ export function OrdersPage() {
   const filterId = React.useId();
   const [phase, setPhase] = React.useState<Phase>("loading");
   const [orders, setOrders] = React.useState<Order[]>([]);
+  const [analytics, setAnalytics] = React.useState<OrderAnalytics | null>(null);
   const [email, setEmail] = React.useState("");
   const [source, setSource] = React.useState<"account" | "guest" | null>(null);
   const [filter, setFilter] = React.useState<"all" | OrderStatus>("all");
@@ -56,7 +59,7 @@ export function OrdersPage() {
     setEmail(verified.email);
     setSource(verified.source);
 
-    const r = await api<{ orders: Order[] }>("/api/orders");
+    const r = await api<{ orders: Order[]; analytics: OrderAnalytics }>("/api/orders");
     if (r.status === 401) {
       setPhase("gate");
       setModalOpen(true);
@@ -67,6 +70,7 @@ export function OrdersPage() {
       return;
     }
     setOrders(r.data.orders ?? []);
+    setAnalytics(r.data.analytics ?? null);
     setPhase("ready");
   }, []);
 
@@ -83,6 +87,7 @@ export function OrdersPage() {
   async function switchEmail() {
     await clearGuestSession();
     setOrders([]);
+    setAnalytics(null);
     setEmail("");
     setFilter("all");
     setPhase("gate");
@@ -166,6 +171,8 @@ export function OrdersPage() {
 
       {phase === "ready" && (
         <>
+          {analytics && analytics.orders > 0 && <OrderInsights analytics={analytics} />}
+          {/* Batch 7: "Recommended for you" goes here, right below the summary tiles. */}
           {orders.length > 0 && (
             <Reveal delay={80} className="mt-8 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
