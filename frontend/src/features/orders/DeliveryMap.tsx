@@ -1,10 +1,8 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-
 import * as React from "react";
 import { MapContainer, Marker, Polyline, TileLayer } from "react-leaflet";
-
 import { api } from "@/lib/orders";
 import {
   TICK_MS,
@@ -17,7 +15,6 @@ import {
   type Route,
   type TrackingDto,
 } from "@/lib/tracking";
-
 import { Fit, KeepInView, Resize, destIcon, riderIcon } from "./map-kit";
 
 export default function DeliveryMap({
@@ -31,6 +28,8 @@ export default function DeliveryMap({
   lng: number;
   /** Called whenever the server reports the order is no longer out for delivery. */
   onStatus?: (status: string) => void;
+  /** Reports how many messages from the rider are unread. */
+  onUnread?: (count: number) => void;
 }) {
   const dest = React.useMemo(() => ({ lat, lng }), [lat, lng]);
   const [data, setData] = React.useState<TrackingDto | null>(null);
@@ -41,6 +40,8 @@ export default function DeliveryMap({
   const routeRef = React.useRef<Route | null>(null);
   const onStatusRef = React.useRef(onStatus);
   onStatusRef.current = onStatus;
+  const onUnreadRef = React.useRef(onUnread);
+  onUnreadRef.current = onUnread;
   const hadLocation = React.useRef(false);
 
   // Ask for the rider's position every few seconds while this map is open and visible.
@@ -64,8 +65,9 @@ export default function DeliveryMap({
       const d = r.data as TrackingDto;
       setError(false);
       setData(d);
+      onUnreadRef.current?.(d.chat?.unread ?? 0);
       if (!d.live) onStatusRef.current?.(d.status);
-      
+
       const merged = mergeRoute(routeRef.current, d.route);
       routeRef.current = merged;
       setRoute(merged);

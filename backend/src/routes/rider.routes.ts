@@ -17,6 +17,8 @@ import {
 import { updateRiderProfileSchema } from "../validators/rider.validator";
 import { requireAuth, requireRole } from "../middlewares/auth.middleware";
 import { validate } from "../middlewares/validate.middleware";
+import { riderChatList, riderChatSend } from "../controllers/chat.controller";
+import { chatMessageSchema } from "../validators/chat.validator";
 
 const scanLimiter = rateLimit({
   standardHeaders: "draft-8",
@@ -42,6 +44,15 @@ const profileLimiter = rateLimit({
   message: { message: "Too many requests. Please try again later." },
   windowMs: 60 * 60 * 1000,
   limit: 30,
+  keyGenerator: (req) => String(req.auth?.userId ?? ipKeyGenerator(req.ip ?? "")),
+});
+
+const chatLimiter = rateLimit({
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Too many chat requests." },
+  windowMs: 60 * 1000,
+  limit: 120,
   keyGenerator: (req) => String(req.auth?.userId ?? ipKeyGenerator(req.ip ?? "")),
 });
 
@@ -75,6 +86,8 @@ router.get("/orders/:id", getMyOrder);
 router.post("/orders/:id/start", validate(startSchema), startDelivery);
 router.post("/orders/:id/scan", scanLimiter, validate(scanSchema), scanOrder);
 router.post("/orders/:id/location", locationLimiter, validate(locationSchema), updateLocation);
+router.get("/orders/:id/chat", chatLimiter, riderChatList);
+router.post("/orders/:id/chat", chatLimiter, validate(chatMessageSchema), riderChatSend);
 router.get("/profile", getProfile);
 router.patch("/profile", profileLimiter, validate(updateRiderProfileSchema), updateProfile);
 router.post("/uploads/sign", profileLimiter, signProfileUpload);

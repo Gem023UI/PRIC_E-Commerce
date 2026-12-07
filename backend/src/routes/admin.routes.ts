@@ -83,6 +83,7 @@ import { couponSchema as createCouponSchema, updateCouponSchema } from "../valid
 import { feedbackHide, feedbackList } from "../controllers/adminFeedback.controller";
 import { feedbackHiddenSchema } from "../validators/feedback.validator";
 import { insights, retrain, summarize } from "../controllers/adminInsights.controller";
+import { chatErase, chatSession, chatSessions } from "../controllers/adminChats.controller";
 
 const inviteLimiter = rateLimit({
   standardHeaders: "draft-8",
@@ -142,6 +143,10 @@ router.patch("/feedback/:id", validate(feedbackHiddenSchema), feedbackHide);
 router.get("/insights", insights);
 router.post("/insights/retrain", retrain);
 router.post("/insights/summary", summarize);
+
+router.get("/chats", chatSessions);
+router.get("/chats/:orderId", chatSession);
+router.delete("/chats/:orderId", chatErase);
 
 router.get("/engagement/stats", engagementStats);
 

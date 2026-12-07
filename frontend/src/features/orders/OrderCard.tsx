@@ -13,10 +13,11 @@ import {
   type OrderStatus,
 } from "@/lib/orders";
 import { cn } from "@/lib/utils";
-
 import FeedbackForm from "./FeedbackForm";
 import ReviewPrompt from "./ReviewPrompt";
 import RiderFeedbackForm from "./RiderFeedbackForm";
+import { ChatSection } from "@/features/chat/ChatSection";
+import type { ChatRequest } from "@/lib/chat";
 
 const DeliveryMap = dynamic(() => import("./DeliveryMap"), {
   ssr: false,
@@ -60,6 +61,7 @@ export default function OrderCard({
   const [reviewing, setReviewing] = React.useState<OrderItem | null>(null);
   const [ratingRider, setRatingRider] = React.useState(false);
   const [prompt, setPrompt] = React.useState(false);
+  const [unread, setUnread] = React.useState(0);
   const panelId = React.useId();
 
   const order: Order = delivered ? { ...initial, status: "completed" } : initial;
@@ -243,12 +245,21 @@ export default function OrderCard({
                   orderId={order.id}
                   lat={a.lat}
                   lng={a.lng}
+                  onUnread={setUnread}
                   onStatus={(status) => {
                     if (status === "completed") {
                       setDelivered(true);
                       setPrompt(true);
                     }
                   }}
+                />
+                <ChatSection
+                  base={`/api/orders/${order.id}/chat`}
+                  request={api as unknown as ChatRequest}
+                  me="customer"
+                  title="Chat with your rider"
+                  otherName={order.riderName ?? "your rider"}
+                  unread={unread}
                 />
               </div>
             )}

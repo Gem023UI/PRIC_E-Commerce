@@ -20,6 +20,8 @@ import { createOrderSchema, couponCheckSchema } from "../validators/order.valida
 import { clickRecommendation, getRecommendations } from "../controllers/recommendations.controller";
 import { createFeedback, createRiderFeedback, signFeedbackUpload } from "../controllers/feedback.controller";
 import { createFeedbackSchema, riderFeedbackSchema } from "../validators/feedback.validator";
+import { customerChatList, customerChatSend } from "../controllers/chat.controller";
+import { chatMessageSchema } from "../validators/chat.validator";
 
 const base = {
   standardHeaders: "draft-8" as const,
@@ -41,6 +43,7 @@ const readLimiter = rateLimit({ ...base, windowMs: FIFTEEN_MIN, limit: 120, keyG
 const couponLimiter = rateLimit({ ...base, windowMs: FIFTEEN_MIN, limit: 30, keyGenerator: byIp });
 const feedbackLimiter = rateLimit({ ...base, windowMs: HOUR, limit: 20, keyGenerator: byIp });
 const trackLimiter = rateLimit({ ...base, windowMs: 60 * 1000, limit: 120, keyGenerator: byIp });
+const chatPostLimiter = rateLimit({ ...base, windowMs: 60 * 1000, limit: 20, keyGenerator: byIp });
 const clickSchema = z.object({ productId: z.number().int().positive() });
 
 const router: Router = Router();
@@ -61,6 +64,8 @@ router.post("/:id/rider-feedback", feedbackLimiter, requireGuest, validate(rider
 router.get("/:id/tracking", trackLimiter, requireGuest, getTracking);
 router.get("/recommendations", readLimiter, requireGuest, getRecommendations);
 router.post("/recommendations/click", readLimiter, validate(clickSchema), requireGuest, clickRecommendation);
+router.get("/:id/chat", trackLimiter, requireGuest, customerChatList);
+router.post("/:id/chat", chatPostLimiter, requireGuest, validate(chatMessageSchema), customerChatSend);
 router.get("/", readLimiter, requireGuest, listOrders);
 router.post("/", submitLimiter, validate(createOrderSchema), requireGuest, createOrder);
 

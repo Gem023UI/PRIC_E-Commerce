@@ -23,6 +23,7 @@ export type TrackingDto = {
   stale?: boolean;
   route?: RouteDto | null;
   eta?: (Eta & { arriveAt: string }) | null;
+  chat?: { unread: number };
 };
 
 export function mergeRoute(prev: Route | null, next: RouteDto | null | undefined): Route | null {

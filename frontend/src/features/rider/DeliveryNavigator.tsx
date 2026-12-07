@@ -21,9 +21,19 @@ import {
   type RouteDto,
 } from "@/lib/tracking";
 
-type LocationReply = { route: RouteDto | null; eta: Eta | null };
+type LocationReply = { route: RouteDto | null; eta: Eta | null; chat?: { unread: number } };
 
-export default function DeliveryNavigator({ orderId, dest }: { orderId: string; dest: LatLng }) {
+export default function DeliveryNavigator({
+  orderId,
+  dest,
+  onUnread,
+}: {
+  orderId: string;
+  dest: LatLng;
+  /** Reports how many customer messages are unread. */
+  onUnread?: (count: number) => void;
+}) {
+
   const [pos, setPos] = React.useState<LatLng | null>(null);
   const [geoError, setGeoError] = React.useState("");
   const [route, setRoute] = React.useState<Route | null>(null);
@@ -45,6 +55,9 @@ export default function DeliveryNavigator({ orderId, dest }: { orderId: string; 
       alive.current = false;
     };
   }, []);
+
+  const onUnreadRef = React.useRef(onUnread);
+  onUnreadRef.current = onUnread;
 
   /** Sends the latest position; one request at a time. */
   const send = React.useCallback(async () => {
@@ -71,6 +84,7 @@ export default function DeliveryNavigator({ orderId, dest }: { orderId: string; 
         routeRef.current = merged;
         setRoute(merged);
         setEta(r.data.eta ?? null);
+        onUnreadRef.current?.(r.data.chat?.unread ?? 0);
         if (merged && !gotRoute.current) {
           gotRoute.current = true;
           setFit((n) => n + 1);

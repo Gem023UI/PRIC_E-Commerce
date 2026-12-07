@@ -31,6 +31,7 @@ import { etaFor, publicRoute, type StoredRoute } from "../services/tracking.serv
 import { getOrderAnalytics } from "../services/orderAnalytics.service";
 import { RiderFeedback } from "../database/models/riderFeedback.model";
 import { User } from "../database/models/user.model";
+import { unreadFor } from "../services/chat.service";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_MS = 30 * 1000;
@@ -432,6 +433,7 @@ export const getTracking: RequestHandler = async (req, res) => {
       ? { lat: loc.lat, lng: loc.lng, heading: loc.heading ?? null, at: loc.at.toISOString() }
       : null,
     stale: !loc || now - loc.at.getTime() > 30_000,
+    chat: { unread: await unreadFor(o._id, "customer") },
     route: publicRoute(route, knownAt),
     eta: eta && {
       seconds: eta.seconds,

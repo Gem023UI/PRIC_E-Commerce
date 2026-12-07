@@ -13,6 +13,7 @@ import type { UpdateRiderProfileBody } from "../validators/rider.validator";
 import { riderRatingSummary, riderReviewsPage } from "../services/riderFeedback.service";
 import { MONGO_TZ } from "../utils/dateRange";
 import { parseQuery } from "../utils/parseQuery";
+import { unreadFor } from "../services/chat.service";
 
 /*
  * Riders only ever see their own assigned orders, and never the full tracking code:
@@ -198,7 +199,12 @@ export const updateLocation: RequestHandler = async (req, res) => {
   if (route && route !== current) set.deliveryRoute = route;
   await Order.updateOne({ _id: order._id, status: "on_delivery" }, { $set: set });
 
-  res.json({ ok: true, route: publicRoute(route, body.routeAt), eta: etaFor(route, pos, dest) });
+  res.json({
+    ok: true,
+    route: publicRoute(route, body.routeAt),
+    eta: etaFor(route, pos, dest),
+    chat: { unread: await unreadFor(order._id, "rider") },
+  });
 };
 
 /* ---------------------------------- profile ---------------------------------- */

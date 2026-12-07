@@ -11,9 +11,10 @@ import { PAYMENT_LABELS } from "@/lib/orders";
 import { googleMapsUrl, type RiderOrderDetail } from "@/lib/rider";
 import { GOLD_GRADIENT } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-
 import { QrScanner } from "./QrScanner";
 import { ToastStack, useToasts } from "./ScanToasts";
+import { ChatSection } from "@/features/chat/ChatSection";
+import { RIDER_QUICK_REPLIES, type ChatRequest } from "@/lib/chat";
 
 const DeliveryNavigator = dynamic(() => import("./DeliveryNavigator"), {
   ssr: false,
@@ -35,6 +36,7 @@ export function RiderOrderPage({ id }: { id: string }) {
   const [startError, setStartError] = React.useState("");
   const [scanning, setScanning] = React.useState(false);
   const [scanBusy, setScanBusy] = React.useState(false);
+  const [unread, setUnread] = React.useState(0);
   const { toasts, push, dismiss } = useToasts();
 
   const lastScan = React.useRef<{ text: string; at: number } | null>(null);
@@ -165,7 +167,16 @@ export function RiderOrderPage({ id }: { id: string }) {
       {/* Delivery mode: map plus the scan button, on the same screen */}
       {inTransit && (
         <>
-          <DeliveryNavigator orderId={order.id} dest={{ lat: a.lat, lng: a.lng }} />
+          <DeliveryNavigator orderId={order.id} dest={{ lat: a.lat, lng: a.lng }} onUnread={setUnread} />
+          <ChatSection
+            base={`/api/rider/orders/${order.id}/chat`}
+            request={adminApi as unknown as ChatRequest}
+            me="rider"
+            title="Chat with the customer"
+            otherName={order.fullName}
+            unread={unread}
+            quickReplies={RIDER_QUICK_REPLIES}
+          />
           <button
             type="button"
             onClick={() => setScanning(true)}
