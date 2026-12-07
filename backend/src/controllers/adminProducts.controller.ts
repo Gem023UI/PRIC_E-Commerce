@@ -158,7 +158,7 @@ export const deleteProduct: RequestHandler = async (req, res) => {
   res.json({ ok: true });
 };
 
-const UPLOAD_FOLDERS = new Set(["products", "events", "announcements"]);
+const UPLOAD_FOLDERS = new Set(["products", "events", "announcements", "riders"]);
 
 export const signUpload: RequestHandler = (req, res) => {
   if (!uploadsConfigured()) {

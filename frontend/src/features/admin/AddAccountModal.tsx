@@ -7,6 +7,7 @@ import { GOLD_GRADIENT } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 import { CloseIcon } from "./icons";
+import { ImageUploadField } from "./ImageUploadField";
 
 export type CreatedAccount = {
   role: "customer" | "rider";
@@ -23,7 +24,7 @@ const clean = (s: string) => s.replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
 const INPUT =
   "w-full min-h-11 rounded-xl border bg-white/5 px-4 py-2.5 text-sm text-white outline-none transition-colors placeholder:text-white/40 focus-visible:border-[#efc673] focus-visible:ring-2 focus-visible:ring-[#efc673]/60";
 
-type Errors = Partial<Record<"firstName" | "lastName" | "email" | "mobile" | "role", string>>;
+type Errors = Partial<Record<"firstName" | "lastName" | "email" | "mobile" | "image" | "role", string>>;
 
 export function AddAccountModal({
   onClose,
@@ -42,6 +43,7 @@ export function AddAccountModal({
     lastName: "",
     email: "",
     mobile: "",
+    image: "",
     role: initialRole as "customer" | "rider",
   });
   const [errors, setErrors] = React.useState<Errors>({});
@@ -77,7 +79,8 @@ export function AddAccountModal({
     if (lastName && (!NAME_RE.test(lastName) || lastName.length > 50)) found.lastName = "Use letters only (up to 50).";
     if (!email) found.email = "Email is required.";
     else if (!EMAIL_RE.test(email) || email.length > 254) found.email = "Enter a valid email address.";
-    if (mobile && !PH_MOBILE.test(mobile)) found.mobile = "Enter a valid PH mobile number (e.g. 09171234567).";
+    if (values.role === "rider" && !mobile) found.mobile = "A mobile number is required for riders.";
+    else if (mobile && !PH_MOBILE.test(mobile)) found.mobile = "Enter a valid PH mobile number (e.g. 09171234567).";
 
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -92,6 +95,7 @@ export function AddAccountModal({
         role: values.role,
         ...(lastName ? { lastName } : {}),
         ...(mobile ? { mobile } : {}),
+        ...(values.role === "rider" && values.image ? { image: values.image } : {}),
       },
     });
     setBusy(false);
@@ -232,7 +236,7 @@ export function AddAccountModal({
           </div>
 
           <div>
-            {label("mobile", "Mobile number", true)}
+            {label("mobile", "Mobile number", values.role !== "rider")}
             <input
               {...attrs("mobile")}
               type="tel"
@@ -245,6 +249,25 @@ export function AddAccountModal({
             />
             {err("mobile")}
           </div>
+
+          {values.role === "rider" && (
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-white">
+                Profile photo <span className="text-white/50">(optional)</span>
+              </p>
+              <ImageUploadField
+                id={`${uid}-image`}
+                folder="riders"
+                value={values.image}
+                error={errors.image}
+                onChange={(url) => {
+                  setValues((v) => ({ ...v, image: url }));
+                  setErrors((p) => ({ ...p, image: undefined }));
+                }}
+                onRemove={values.image ? () => setValues((v) => ({ ...v, image: "" })) : undefined}
+              />
+            </div>
+          )}
         </div>
 
         <div aria-live="polite" className="mt-4 min-h-5">

@@ -92,6 +92,7 @@ export const createAccount: RequestHandler = async (req, res) => {
       status: "verified",
       emailVerified: new Date(), // the emailed link proves ownership before a password can be set
       ...(body.mobile ? { mobile: body.mobile } : {}),
+      ...(body.image && body.role === "rider" ? { image: body.image } : {}),
     });
   } catch (err) {
     if ((err as { code?: number }).code === 11000) throw emailTaken();

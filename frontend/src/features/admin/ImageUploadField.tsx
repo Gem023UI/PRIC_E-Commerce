@@ -24,7 +24,7 @@ export function ImageUploadField({
   value: string;
   onChange: (url: string) => void;
   error?: string;
-  folder: "events" | "announcements" | "products";
+  folder: "events" | "announcements" | "products" | "riders";
   onRemove?: () => void;
 }) {
   const fileRef = React.useRef<HTMLInputElement>(null);

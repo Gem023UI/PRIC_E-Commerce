@@ -8,6 +8,8 @@ import { safeEqual } from "../utils/crypto";
 import { HttpError } from "../utils/httpError";
 import { logger } from "../utils/logger";
 import { etaFor, publicRoute, refreshRouteIfNeeded, type StoredRoute } from "../services/tracking.service";
+import { signUpload, uploadsConfigured } from "../services/cloudinary.service";
+import type { UpdateRiderProfileBody } from "../validators/rider.validator";
 
 /*
  * Riders only ever see their own assigned orders, and never the full tracking code:
@@ -194,4 +196,56 @@ export const updateLocation: RequestHandler = async (req, res) => {
   await Order.updateOne({ _id: order._id, status: "on_delivery" }, { $set: set });
 
   res.json({ ok: true, route: publicRoute(route, body.routeAt), eta: etaFor(route, pos, dest) });
+};
+
+/* ---------------------------------- profile ---------------------------------- */
+
+type ProfileRow = {
+  _id: unknown;
+  firstName: string;
+  lastName?: string | null;
+  email: string;
+  mobile?: string | null;
+  image?: string | null;
+  createdAt: Date;
+};
+
+const PROFILE_FIELDS = "firstName lastName email mobile image createdAt";
+
+const profileShape = (u: ProfileRow) => ({
+  id: String(u._id),
+  firstName: u.firstName,
+  lastName: u.lastName ?? "",
+  name: `${u.firstName} ${u.lastName ?? ""}`.trim(),
+  email: u.email,
+  phone: u.mobile ?? "",
+  image: u.image ?? "",
+  joinedAt: u.createdAt.toISOString(),
+});
+
+export const getProfile: RequestHandler = async (req, res) => {
+  const u = (await User.findById(req.auth!.userId).select(PROFILE_FIELDS).lean()) as unknown as ProfileRow | null;
+  if (!u) throw new HttpError(404, "Account not found");
+  res.json({ profile: profileShape(u) });
+};
+
+export const updateProfile: RequestHandler = async (req, res) => {
+  const body = req.body as UpdateRiderProfileBody;
+  const set: Record<string, string> = {};
+  if (body.mobile !== undefined) set.mobile = body.mobile;
+  if (body.image !== undefined) set.image = body.image;
+
+  const u = (await User.findByIdAndUpdate(req.auth!.userId, { $set: set }, { new: true })
+    .select(PROFILE_FIELDS)
+    .lean()) as unknown as ProfileRow | null;
+  if (!u) throw new HttpError(404, "Account not found");
+  res.json({ profile: profileShape(u) });
+};
+
+/** Signed upload for the rider's own photo (the browser sends the file straight to Cloudinary). */
+export const signProfileUpload: RequestHandler = (_req, res) => {
+  if (!uploadsConfigured()) {
+    throw new HttpError(503, "Photo uploads aren't available right now.", "uploads_disabled");
+  }
+  res.json(signUpload("pric/riders"));
 };

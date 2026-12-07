@@ -10,5 +10,5 @@ export const metadata = {
 
 export default async function RiderLayout({ children }: { children: ReactNode }) {
   const user = await requireRole("rider");
-  return <RiderShell user={{ name: user.name }}>{children}</RiderShell>;
+  return <RiderShell user={{ name: user.name, image: user.image }}>{children}</RiderShell>;
 }

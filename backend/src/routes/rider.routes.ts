@@ -8,8 +8,11 @@ import {
   scanOrder,
   startDelivery,
   updateLocation,
+  getProfile,
+  signProfileUpload,
+  updateProfile,
 } from "../controllers/rider.controller";
-
+import { updateRiderProfileSchema } from "../validators/rider.validator";
 import { requireAuth, requireRole } from "../middlewares/auth.middleware";
 import { validate } from "../middlewares/validate.middleware";
 
@@ -28,6 +31,15 @@ const locationLimiter = rateLimit({
   message: { message: "Too many location updates." },
   windowMs: 60 * 1000,
   limit: 60,
+  keyGenerator: (req) => String(req.auth?.userId ?? ipKeyGenerator(req.ip ?? "")),
+});
+
+const profileLimiter = rateLimit({
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Too many requests. Please try again later." },
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
   keyGenerator: (req) => String(req.auth?.userId ?? ipKeyGenerator(req.ip ?? "")),
 });
 
@@ -61,5 +73,8 @@ router.get("/orders/:id", getMyOrder);
 router.post("/orders/:id/start", validate(startSchema), startDelivery);
 router.post("/orders/:id/scan", scanLimiter, validate(scanSchema), scanOrder);
 router.post("/orders/:id/location", locationLimiter, validate(locationSchema), updateLocation);
+router.get("/profile", getProfile);
+router.patch("/profile", profileLimiter, validate(updateRiderProfileSchema), updateProfile);
+router.post("/uploads/sign", profileLimiter, signProfileUpload);
 
 export default router;

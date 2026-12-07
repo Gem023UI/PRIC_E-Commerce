@@ -3,17 +3,17 @@
 import Link from "next/link";
 
 import { MetallicGoldText } from "@/components/brand/MetallicGoldText";
-import { logout } from "@/components/layout/account-menu";
 import { anton, poppins } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 
-import { LogoutIcon } from "../admin/icons";
+import RiderNav from "./RiderNav";
+import { RiderAvatar } from "./RiderAvatar";
 
 export function RiderShell({
   user,
   children,
 }: {
-  user: { name: string };
+  user: { name: string; image: string | null };
   children: React.ReactNode;
 }) {
   return (
@@ -31,20 +31,17 @@ export function RiderShell({
             </MetallicGoldText>
             <span className="text-[11px] uppercase tracking-[0.25em] text-white/45">Rider</span>
           </Link>
-          <div className="flex items-center gap-3">
-            <span className="hidden max-w-[10rem] truncate text-sm text-white/70 sm:block">{user.name}</span>
-            <button
-              type="button"
-              onClick={logout}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3.5 py-2 text-sm text-white/85 transition-colors hover:border-white/30 hover:text-white"
-            >
-              <LogoutIcon className="size-4" />
-              Log out
-            </button>
-          </div>
+          <Link href="/rider/profile" aria-label="My profile" className="rounded-full">
+            <RiderAvatar name={user.name} image={user.image} size={36} />
+          </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-2xl px-4 py-6 md:py-8">{children}</main>
+
+      <main className="mx-auto max-w-2xl px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-6 md:pt-8">
+        {children}
+      </main>
+
+      <RiderNav />
     </div>
   );
 }

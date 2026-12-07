@@ -7,7 +7,8 @@ import type { RiderRow } from "@/lib/admin-orders";
 import { formatInt } from "@/lib/admin-stats";
 import { GOLD_GRADIENT } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-
+import { displayPhone } from "@/lib/rider";
+import { RiderAvatar } from "../rider/RiderAvatar";
 import { AccountStateBadge } from "./Badges";
 import { CARD } from "./ui";
 
@@ -92,15 +93,18 @@ export function RidersPanel({
         <ul className="mt-5 divide-y divide-white/10">
           {riders.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3.5">
-              <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-sm font-semibold text-white">{r.name}</span>
-                  <AccountStateBadge state={r.accountState} />
-                </p>
-                <p className="truncate text-xs text-white/50">
-                  {r.email}
-                  {r.phone && ` · ${r.phone}`}
-                </p>
+              <div className="flex min-w-0 items-center gap-3">
+                <RiderAvatar name={r.name} image={r.image} size={40} />
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-sm font-semibold text-white">{r.name}</span>
+                    <AccountStateBadge state={r.accountState} />
+                  </p>
+                  <p className="truncate text-xs text-white/50">
+                    {r.email}
+                    {r.phone && ` · ${displayPhone(r.phone)}`}
+                  </p>
+                </div>
               </div>
 
               <div className="flex items-center gap-5 text-center text-xs text-white/55">

@@ -2,14 +2,23 @@ import { z } from "zod";
 
 import { emailField, mobileField, personName } from "./auth.validator";
 import { ORDER_STATUSES, PAYMENT_STATUSES } from "../database/models/order.model";
+import { ownImage } from "./rider.validator";
 
-export const createAccountSchema = z.object({
-  firstName: personName("First name"),
-  lastName: personName("Last name").optional(),
-  email: emailField,
-  mobile: mobileField.optional(),
-  role: z.enum(["customer", "rider"], { error: "Choose an account type." }),
-});
+export const createAccountSchema = z
+  .object({
+    firstName: personName("First name"),
+    lastName: personName("Last name").optional(),
+    email: emailField,
+    mobile: mobileField.optional(),
+    image: ownImage.optional(),
+    role: z.enum(["customer", "rider"], { error: "Choose an account type." }),
+  })
+  .superRefine((d, ctx) => {
+    if (d.role === "rider" && !d.mobile) {
+      ctx.addIssue({ code: "custom", path: ["mobile"], message: "A mobile number is required for riders." });
+    }
+  });
+  
 export type CreateAccountBody = z.output<typeof createAccountSchema>;
 
 export const setStatusSchema = z.object({

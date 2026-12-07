@@ -80,6 +80,7 @@ export type RiderRow = {
   name: string;
   email: string;
   phone: string;
+  image: string;
   accountState: "active" | "invited" | "deactivated";
   toShip: number;
   onDelivery: number;

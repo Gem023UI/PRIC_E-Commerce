@@ -295,6 +295,7 @@ type RiderUser = {
   lastName?: string | null;
   email: string;
   mobile?: string | null;
+  image?: string | null;
   status?: string | null;
   passwordHash?: string | null;
 };
@@ -302,7 +303,7 @@ type RiderUser = {
 export async function listRiders() {
   const [ridersRaw, loadRows] = await Promise.all([
     User.find({ role: "rider" })
-      .select("+passwordHash firstName lastName email mobile status")
+      .select("+passwordHash firstName lastName email mobile image status")
       .sort({ firstName: 1 })
       .lean(),
     Order.aggregate<{ _id: Types.ObjectId; toShip: number; onDelivery: number; completed: number }>([
@@ -327,6 +328,7 @@ export async function listRiders() {
       name: `${r.firstName} ${r.lastName ?? ""}`.trim(),
       email: r.email,
       phone: r.mobile ?? "",
+      image: r.image ?? "",
       accountState:
         r.status === "deactivated" ? "deactivated" : r.passwordHash ? "active" : "invited",
       toShip: l?.toShip ?? 0,
