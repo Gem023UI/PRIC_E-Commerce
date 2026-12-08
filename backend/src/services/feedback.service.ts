@@ -90,7 +90,7 @@ export async function productNameOf(productId: number) {
 
 export type AdminFeedbackQuery = {
   status: "all" | "visible" | "hidden";
-  productId?: number;
+  productId?: number | undefined;
   page: number;
 };
 

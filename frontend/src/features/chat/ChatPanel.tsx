@@ -115,7 +115,7 @@ export default function ChatPanel({
 
     if (r.ok && r.data.message) {
       // lastAt is left alone so a message the other side sent a moment ago still arrives on the next check.
-      setMessages((prev) => mergeMessages(prev, [r.data.message as ChatMessage]));
+      setMessages((prev) => mergeMessages(prev, [r.data.message as unknown as ChatMessage]));
       setText("");
       return;
     }

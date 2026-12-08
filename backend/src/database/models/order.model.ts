@@ -121,6 +121,7 @@ const orderSchema = new Schema(
     couponValue: { type: Number, default: 0 },
     /** Set once the coupon use was given back (order cancelled). */
     couponReleased: { type: Boolean, default: false },
+    discountTotal: { type: Number, default: 0, min: 0 },
     refundedAmount: { type: Number, default: 0, min: 0 },
     // Delivery assignment (set from Order management, used by the rider pages).
     rider: { type: Schema.Types.ObjectId, ref: "User", default: null },

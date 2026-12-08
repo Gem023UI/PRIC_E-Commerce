@@ -22,6 +22,7 @@ export default function DeliveryMap({
   lat,
   lng,
   onStatus,
+  onUnread,
 }: {
   orderId: string;
   lat: number;
